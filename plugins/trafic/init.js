@@ -149,23 +149,15 @@ if(plugin.canChangeTabs())
 	plugin.resizeLeft = theWebUI.resizeLeft;
 	theWebUI.resizeLeft = function(w) {
 		plugin.resizeLeft.call(this, w);
-		if (plugin.enabled) {
-			if (plugin.allStuffLoaded) {
-				this.trafGraph.resize();
-			} else
-				setTimeout('theWebUI.resize()', 1000);
-		}
+		if (plugin.enabled && this.trafGraph)
+			this.trafGraph.resize();
 	}
 
 	plugin.resizeTop = theWebUI.resizeTop;
 	theWebUI.resizeTop = function(w, h) {
 		plugin.resizeTop.call(this, w, h);
-		if (plugin.enabled) {
-			if (plugin.allStuffLoaded) {
-				this.trafGraph.resize();
-			} else
-				setTimeout('theWebUI.resize()', 1000);
-		}
+		if (plugin.enabled && this.trafGraph)
+			this.trafGraph.resize();
 	}
 
 	theWebUI.showTrafic = function(d)

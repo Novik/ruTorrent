@@ -6,7 +6,8 @@ window.$ = require("jquery");
 // and the Settings dialog fills its page from what it has when it opens. This
 // spec loads the real js/webui.js and plugins/rss/init.js, opens the dialog
 // before the settings arrive, lets them arrive, and checks what the page then
-// shows and what Save sends.
+// shows and what Save sends. It also checks layout resize before and after
+// the WebUI configures the RSS table.
 
 function run(code) {
   const scriptEl = document.createElement("script");
@@ -192,5 +193,25 @@ describe("rss settings arriving with the dialog filled after them", () => {
     expect(sent).toEqual([["12", true]]);
     settingsArrive("12", true);
     expect($("#rss_interval").val()).toBe("12");
+  });
+});
+
+describe("resize before RSS table initialization", () => {
+  it("keeps the original layout resize when the RSS table is absent", () => {
+    jest.replaceProperty(theWebUI, "configured", false);
+    const getTable = jest.spyOn(theWebUI, "getTable").mockReturnValue(null);
+    const resizeGraph = jest.spyOn(theWebUI, "resizeGraph").mockImplementation(() => {});
+    expect(() => theWebUI.resizeTop(null, 300)).not.toThrow();
+    expect(getTable).not.toHaveBeenCalledWith("rss");
+    expect(resizeGraph).toHaveBeenCalled();
+  });
+
+  it("resizes the RSS table after it is created", () => {
+    jest.replaceProperty(theWebUI, "configured", true);
+    const table = { resize: jest.fn() };
+    jest.spyOn(theWebUI, "resizeGraph").mockImplementation(() => {});
+    jest.spyOn(theWebUI, "getTable").mockImplementation((name) => name === "rss" ? table : null);
+    theWebUI.resizeTop(null, 300);
+    expect(table.resize).toHaveBeenCalledWith(null, 300);
   });
 });
