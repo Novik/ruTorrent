@@ -1,18 +1,18 @@
 <?php
 
+require_once(dirname(__DIR__) . "/deadline-snoopy.php");
+
 /**
  * Checks port status using yougetsignal.com
  *
  * @param string $ip The IP address to check
  * @param int $port The port number to check
- * @param int $timeout Request timeout in seconds
+ * @param float $deadline Shared deadline for the port check
  * @return int Status code (0: unknown, 1: closed, 2: open)
  */
-function check_port_yougetsignal($ip, $port, $timeout)
+function check_port_yougetsignal($ip, $port, $deadline)
 {
-    $client = new Snoopy();
-    $client->read_timeout = (int) $timeout;
-    $client->proxy_host = ""; // Do not use a proxy for this check
+    $client = new CheckPortSnoopy($deadline);
 
     // The API is the one the site's own front end calls, and it is reached
     // with the headers a browser on that site would send.
@@ -22,7 +22,7 @@ function check_port_yougetsignal($ip, $port, $timeout)
     // Obtain a session device ID cookie required by the API
     @$client->fetch("https://api.connected.app/deviceId");
     if ($client->status != 204 && $client->status != 200) {
-        error_log("check_port: Failed to obtain yougetsignal device ID. Status: {$client->status}");
+        error_log("check_port: Failed to obtain yougetsignal device ID. Status: {$client->status}, Error: {$client->error}");
         return 0;
     }
     $client->setcookies();
