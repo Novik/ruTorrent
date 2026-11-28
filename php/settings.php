@@ -27,6 +27,7 @@ class rTorrentSettings
     // Whether the daemon has load.edited, load.start_edited, load.raw_edited
     // and load.raw_start_edited. See obtain().
     public $editedLoads = false;
+    public $trackerStatusCommands = [];
 
     public $socketAllocBudget = 0;
     public $socketHttpAllocMax = 0;
@@ -241,10 +242,12 @@ class rTorrentSettings
             // daemon given a name it does not have loads nothing, and a build
             // can carry these under an older version number.
             $this->editedLoads = false;
+            $this->trackerStatusCommands = [];
             $req = new rXMLRPCRequest(new rXMLRPCCommand("system.listMethods"));
             $req->important = false;
             if ($req->success()) {
                 $this->editedLoads = self::hasEditedLoads($req->val);
+                $this->trackerStatusCommands = self::getTrackerStatusCommands($req->val);
             }
             // system.sockets.available_alloc is the total the configurable
             // categories may share. internal and rpc are not exposed on the
@@ -407,6 +410,27 @@ class rTorrentSettings
         return(is_array($methods)
             && !array_diff(['load.edited', 'load.start_edited', 'load.raw_edited', 'load.raw_start_edited'], $methods));
     }
+
+    /**
+     * Select the required counters and timestamps, plus available message getters.
+     *
+     * @param array|null $methods the method names the daemon listed
+     * @return string[]
+     */
+    public static function getTrackerStatusCommands($methods)
+    {
+        $commands = ['t.success_counter', 't.failed_counter', 't.success_time_last', 't.failed_time_last'];
+        if (!is_array($methods) || array_diff($commands, $methods)) {
+            return [];
+        }
+        foreach (['t.error_message', 't.warning_message'] as $getter) {
+            if (in_array($getter, $methods, true)) {
+                $commands[] = $getter;
+            }
+        }
+        return $commands;
+    }
+
     /**
      * Whether the daemon reports its socket allocation limits at all.
      *

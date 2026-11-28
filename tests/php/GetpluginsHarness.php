@@ -94,12 +94,13 @@ class GetpluginsHarness
      * Makes rTorrent answer, so the script gets past the probe and runs the
      * checks that ask what the rTorrent user may reach. Returns the uid the
      * daemon reports as that user. $version is the rTorrent version it
-     * reports; null keeps the probe fixture's own.
+     * reports; null keeps the probe fixture's own. $methods optionally sets
+     * the method inventory in addition to system.listMethods itself.
      */
-    public function withRtorrent($uid = 1000, $gids = '1000 1001', $version = null)
+    public function withRtorrent($uid = 1000, $gids = '1000 1001', $version = null, $methods = null)
     {
         $this->daemon = new FakeRtorrentDaemon(
-            new GetpluginsRtorrentResponder($uid, $gids, '/home/rtorrent', $version),
+            new GetpluginsRtorrentResponder($uid, $gids, '/home/rtorrent', $version, $methods),
             $this->path('calls.log'),
             false,
             [dirname(__FILE__) . '/GetpluginsRtorrentResponder.php'],

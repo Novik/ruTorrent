@@ -155,6 +155,23 @@ class RtorrentEditedLoadTest extends TestCase
         $this->assertTrue($settings->editedLoads === false, 'the daemon that replaced it does not');
     }
 
+    public function testTrackerStatusCommandsFollowTheMostRecentMethodProbe()
+    {
+        $counters = ['t.success_counter', 't.failed_counter', 't.success_time_last', 't.failed_time_last'];
+        $settings = $this->probe(array_merge(['system.listMethods'], array_reverse($counters)));
+        $this->assertTrue($settings->trackerStatusCommands === $counters, 'The first probe publishes the available tracker getters.');
+
+        $this->probe(['system.listMethods'], $settings);
+        $this->assertTrue($settings->trackerStatusCommands === [], 'A replacement daemon has no tracker status getters.');
+
+        $this->probe(array_merge(['system.listMethods'], $counters), $settings);
+        $this->assertTrue($settings->trackerStatusCommands === $counters, 'A successful retry restores the available getters.');
+
+        $this->probe(null, $settings);
+        $this->assertTrue($settings->linkExist && $settings->directory === $this->top, 'The probe still reads the daemon settings.');
+        $this->assertTrue($settings->trackerStatusCommands === [], 'A failed method listing clears the earlier getters.');
+    }
+
     // ---- sendTorrent() -----------------------------------------------------
 
     public function testAFastResumedStartIsLoadedEdited()
