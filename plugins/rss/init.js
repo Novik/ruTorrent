@@ -176,7 +176,7 @@ theWebUI.showDelayedRSSErrros = function() {
 			noty(...args);
 		}
 	}
-	if (plugin.allStuffLoaded) {
+	if (plugin.allStuffLoaded && catlist.configured) {
 		catlist.refreshAndSyncPanel('prss');
 	}
 };
