@@ -221,3 +221,123 @@ test("uses the same optional request suffix through httprpc", () => {
     rTorrentStub.prototype.gettrackers = origGetTrackers;
   }
 });
+
+const fault = (code, message) => new DOMParser().parseFromString(
+  "<?xml version=\"1.0\"?><methodResponse><fault><value><struct>" +
+  `<member><name>faultCode</name><value><i4>${code}</i4></value></member>` +
+  `<member><name>faultString</name><value><string>${message}</string></value></member>` +
+  "</struct></value></fault></methodResponse>", "text/xml");
+const plainReply = (seeds) => new DOMParser().parseFromString(
+  "<?xml version=\"1.0\"?><methodResponse><params><param><value><array><data><value><array><data>" +
+  `<value><string>${URL}</string></value>` +
+  [1, 1, 0, seeds, 0, 0, 600, 0].map((v) => `<value><i8>${v}</i8></value>`).join("") +
+  "</data></array></value></data></array></value></param></params></methodResponse>", "text/xml");
+const MISSING = 'Command "t.error_message" does not exist.';
+
+// Replaces only the transport: each request is answered by the test, in order.
+function fakeTransport() {
+  const sent = [];
+  const xhr = (status, responseText) => ({ status, responseText, getResponseHeader: () => null });
+  const ajax = jest.spyOn($, "ajax").mockImplementation((options) => {
+    const reply = $.Deferred();
+    sent.push({
+      body: String(options.data),
+      ok: (data) => reply.resolve(data, "success", xhr(200, "")),
+      fail: (status, text) => reply.reject(xhr(status, text), "error", ""),
+    });
+    return reply.promise();
+  });
+  return { sent, restore: () => ajax.mockRestore() };
+}
+
+describe("a daemon that loses the status getters while the page is open", () => {
+  let transport, table, notices;
+  const ALL = [...STATUS, ...MESSAGES];
+  const asks = (body, names) => names.some((name) => body.includes(name));
+  beforeEach(() => {
+    transport = fakeTransport();
+    table = { updateRows: jest.fn(), clearRows: jest.fn() };
+    theWebUI.getTable = () => table;
+    notices = jest.spyOn(window, "noty").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    transport.restore();
+    notices.mockRestore();
+  });
+
+  test("keeps the Trackers table updating from the plain request over XMLRPC", () => {
+    const { sent } = transport;
+    theWebUI.getTrackers(HASH, true);
+    expect(asks(sent[0].body, ALL)).toBe(true);
+    sent[0].ok(new DOMParser().parseFromString(readFileSync("js/tracker-status-response.xml", "utf8"), "text/xml"));
+    expect(theWebUI.trackers[HASH][0].status).toMatch(/^Error: /);
+
+    theWebUI.getTrackers(HASH, true);
+    sent[1].ok(fault(-503, MISSING));
+    expect(sent).toHaveLength(3);
+    expect(asks(sent[2].body, ALL)).toBe(false);
+    sent[2].ok(plainReply(7));
+    expect(theWebUI.trackers[HASH][0].seeds).toBe("7");
+    expect(theWebUI.trackers[HASH][0].status).toBe("");
+
+    theWebUI.getTrackers(HASH, true);
+    expect(sent).toHaveLength(4);
+    expect(asks(sent[3].body, ALL)).toBe(false);
+    sent[3].ok(plainReply(8));
+    expect(theWebUI.trackers[HASH][0].seeds).toBe("8");
+    expect(notices).not.toHaveBeenCalled();
+  });
+
+  test("still reports a fault that is not about the status getters", () => {
+    const { sent } = transport;
+    theWebUI.getTrackers(HASH, true);
+    sent[0].ok(fault(-503, 'Command "t.scrape_counter" does not exist.'));
+    theWebUI.getTrackers(HASH, true);
+    sent[1].ok(fault(-501, "Could not reach rTorrent over XMLRPC. Is rTorrent running?"));
+    expect(sent).toHaveLength(2);
+    expect(notices).toHaveBeenCalledTimes(2);
+    expect(theWebUI.systemInfo.rTorrent.trackerStatusCommands).toEqual(ALL);
+  });
+
+  test("retries only once, and reports the plain request's own fault", () => {
+    const { sent } = transport;
+    theWebUI.getTrackers(HASH, true);
+    sent[0].ok(fault(-503, MISSING));
+    sent[1].ok(fault(-503, MISSING));
+    expect(sent).toHaveLength(2);
+    expect(notices).toHaveBeenCalledTimes(1);
+  });
+
+  test("does the same through httprpc", () => {
+    const { sent } = transport;
+    const oldXMLRPCMountPoint = theURLs.XMLRPCMountPoint;
+    const origGetTrackers = rTorrentStub.prototype.gettrackers;
+    window.plugin = { enabled: true };
+    const script = document.createElement("script");
+    script.textContent = readFileSync("../plugins/httprpc/init.js", "utf8");
+    document.body.appendChild(script);
+    const reply = (seeds) => [[URL, 1, 1, 0, seeds, 0, 0, 600, 0]];
+    try {
+      theWebUI.getTrackers(HASH, true);
+      expect(asks(sent[0].body, ALL)).toBe(true);
+      sent[0].fail(500, MISSING);
+      expect(sent).toHaveLength(2);
+      expect(new URLSearchParams(sent[1].body).getAll("cmd")).toEqual([]);
+      sent[1].ok(reply(7));
+      expect(theWebUI.trackers[HASH][0].seeds).toBe(7);
+      theWebUI.getTrackers(HASH, true);
+      expect(asks(sent[2].body, ALL)).toBe(false);
+      expect(notices).not.toHaveBeenCalled();
+
+      theWebUI.systemInfo.rTorrent.trackerStatusCommands = ALL;
+      theWebUI.getTrackers(HASH, true);
+      sent[3].fail(500, "Could not reach rTorrent over XMLRPC. Is rTorrent running?");
+      expect(sent).toHaveLength(4);
+      expect(notices).toHaveBeenCalledTimes(1);
+      expect(theWebUI.systemInfo.rTorrent.trackerStatusCommands).toEqual(ALL);
+    } finally {
+      theURLs.XMLRPCMountPoint = oldXMLRPCMountPoint;
+      rTorrentStub.prototype.gettrackers = origGetTrackers;
+    }
+  });
+});

@@ -115,7 +115,7 @@ function httprpcValues($values)
     return(array_map(['rXMLRPCRequest', 'unescapeValue'], $values));
 }
 
-function makeMulticall($cmds, $hash, $add, $prefix)
+function makeMulticall($cmds, $hash, $add, $prefix, &$req = null)
 {
     $cmd = new rXMLRPCCommand($prefix . ".multicall", [ $hash, "" ]);
     $cmd->addParameters(array_map("getCmd", $cmds));
@@ -135,6 +135,22 @@ function makeMulticall($cmds, $hash, $add, $prefix)
             $result[] = array_slice($values, $i, $cnt);
         }
         return($result);
+    }
+    return(false);
+}
+
+// Whether the daemon refused $req because a command the caller added with cmd=
+// does not exist: the page asks for the getters the daemon listed when the page
+// loaded, and a daemon replaced since may lack them.
+function lacksAddedCommand($req, $add)
+{
+    if (!$req->fault || (strpos($req->faultString, 'does not exist') === false)) {
+        return(false);
+    }
+    foreach ($add as $command) {
+        if (strpos($req->faultString, '"' . explode('=', $command)[0] . '"') !== false) {
+            return(true);
+        }
     }
     return(false);
 }
@@ -332,9 +348,10 @@ try {
                     "t.get_url=", "t.get_type=", "t.is_enabled=", "t.get_group=", "t.get_scrape_complete=",
                     "t.get_scrape_incomplete=", "t.get_scrape_downloaded=",
                     "t.get_normal_interval=", "t.get_scrape_time_last=",
-                ], $hash[0], $add, 't');
+                ], $hash[0], $add, 't', $req);
                 if ($result === false) {
-                    $result = [];
+                    // Answered with the fault, which tells the page to ask without it.
+                    $result = lacksAddedCommand($req, $add) ? null : [];
                 }
                 break;
             }

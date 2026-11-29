@@ -311,6 +311,18 @@ rTorrentStub.prototype.getTrackerStatusCommands = function()
 	return this.trackerStatusCommands.map((name) => name + "=");
 }
 
+// A daemon replaced by an older build while the page is open lacks getters it
+// listed at load. A fault naming one of them drops them for the rest of the page.
+rTorrentStub.prototype.dropTrackerStatusCommands = function(fault)
+{
+	const commands = this.trackerStatusCommands;
+	if ((this.action !== "gettrackers") || !commands?.length || (typeof fault !== "string") ||
+		!fault.includes("does not exist") || !commands.some((name) => fault.includes('"' + name + '"')))
+		return(false);
+	theWebUI.systemInfo.rTorrent.trackerStatusCommands = [];
+	return(true);
+}
+
 rTorrentStub.prototype.gettrackers = function()
 {
 	var cmd = new rXMLRPCCommand("t.multicall");
@@ -1259,6 +1271,9 @@ rTorrentStub.prototype.gettrackersResponse = function(values)
 			else
 				trk.status = warning ? theUILang.trkWarning + ": " + warning : theUILang.trkWorking;
 		}
+		else if (!commands?.length)
+			// Clears what a status column shows once the getters are dropped.
+			trk.status = "";
 
 		theRequestManager.onResponse('trk', data, hash, trk);
 
@@ -1592,6 +1607,12 @@ function Ajax(URI, isASync, onComplete, onTimeout, onError, reqTimeout, partialD
 			stub = null;
 			return;
 		}
+		if(stub.dropTrackerStatusCommands(jqXHR.responseText))
+		{
+			Ajax(stub.URI, isASync, onComplete, onTimeout, onError, reqTimeout);
+			stub = null;
+			return;
+		}
 		if((textStatus=="timeout") && ($type(onTimeout) == "function"))
 			onTimeout();
 		else if($type(onError) == "function")
@@ -1614,6 +1635,12 @@ function Ajax(URI, isASync, onComplete, onTimeout, onError, reqTimeout, partialD
 		Ajax_UpdateTime(jqXHR);
 
 		var responseText = stub.getResponse(data);
+		if(stub.isError() && stub.dropTrackerStatusCommands(stub.faultString.join("\n")))
+		{
+			Ajax(stub.URI, isASync, onComplete, onTimeout, onError, reqTimeout);
+			stub = null;
+			return;
+		}
 		// The error callback reports a rejected list; a second notice would repeat it.
 		var rejectedList = stub.invalidListResponse && ($type(onError)=="function");
 		if(!rejectedList)
