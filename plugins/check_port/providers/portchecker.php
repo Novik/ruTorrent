@@ -1,23 +1,24 @@
 <?php
 
+require_once(dirname(__DIR__) . "/deadline-snoopy.php");
+
 /**
  * Checks port status using portchecker.co
  *
  * @param string $ip The IP address to check
  * @param int $port The port number to check
- * @param int $timeout Request timeout in seconds
+ * @param int $timeout Longest wait for each request in seconds
+ * @param float $deadline Shared deadline for the port check
  * @return int Status code (0: unknown, 1: closed, 2: open)
  */
-function check_port_portchecker($ip, $port, $timeout)
+function check_port_portchecker($ip, $port, $timeout, $deadline)
 {
-    $client = new Snoopy();
-    $client->read_timeout = (int) $timeout;
-    $client->proxy_host = ""; // Do not use a proxy for this check
+    $client = new CheckPortSnoopy($deadline, $timeout);
 
     // Fetch the main page to acquire a CSRF token and session cookie
     @$client->fetch("https://portchecker.co/");
     if ($client->status != 200) {
-        error_log("check_port: Could not fetch portchecker.co main page. Status: {$client->status}");
+        error_log("check_port: Could not fetch portchecker.co main page. Status: {$client->status}, Error: {$client->error}");
         return 0;
     }
     $client->setcookies(); // Store cookies to be sent in the next request

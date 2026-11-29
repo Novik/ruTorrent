@@ -1,7 +1,7 @@
 <?php
 
 require_once(dirname(__FILE__) . "/../../php/settings.php");
-require_once(dirname(__FILE__) . "/../../php/Snoopy.class.inc");
+require_once(dirname(__FILE__) . "/deadline-snoopy.php");
 require_once(dirname(__FILE__) . "/parse.php");
 require_once(dirname(__FILE__) . "/providers.php");
 
@@ -26,20 +26,19 @@ $currentFailoverProvidersIPv6 = isset($failoverProvidersIPv6)
  * It uses Snoopy (a curl wrapper) to make the request
  *
  * @param string $version '4' for IPv4, '6' for IPv6
- * @param int $timeout Request timeout
+ * @param int $timeout Longest wait for the request in seconds
+ * @param float $deadline Request deadline
  * @return string|null The public IP address or null on failure
  */
-function get_public_ip($version, $timeout)
+function get_public_ip($version, $timeout, $deadline)
 {
     if (!Utility::getExternal('curl')) {
         error_log("check_port plugin: 'curl' executable not found");
         return null;
     }
 
-    $snoopy = new Snoopy();
+    $snoopy = new CheckPortSnoopy($deadline, $timeout);
     $snoopy->agent = "ruTorrent CheckPort Plugin/IP Check";
-    $snoopy->read_timeout = max(1, (int) floor($timeout));
-    $snoopy->proxy_host = "";
 
     $url = ($version == '6') ? "https://api64.ipify.org/" : "https://api4.ipify.org/";
     @$snoopy->fetch($url);
@@ -62,23 +61,27 @@ function get_public_ip($version, $timeout)
  * @param string $use_website Primary checking service
  * @param string $rtorrent_ip The IP address configured in rTorrent (if any)
  * @param int $rtorrent_port The listening port configured in rTorrent
- * @param int $timeout Total time budget for IP detection and the provider chain
+ * @param float $deadline Deadline for IP detection and the provider chain
+ * @param int $max_timeout Longest wait for any single request in seconds
  * @return array An associative array with 'ip' and 'status' keys
  */
-function get_and_check_ip($ip_version, $use_website, $rtorrent_ip, $rtorrent_port, $timeout)
+function get_and_check_ip($ip_version, $use_website, $rtorrent_ip, $rtorrent_port, $deadline, $max_timeout)
 {
     global $checkPortProviders, $currentFailoverProvidersIPv4, $currentFailoverProvidersIPv6;
 
     $ip_to_check = null;
     $flag = ($ip_version == '6') ? FILTER_FLAG_IPV6 : FILTER_FLAG_IPV4;
-    $deadline = microtime(true) + max(1, (int) $timeout);
 
     if (!empty($rtorrent_ip) && filter_var($rtorrent_ip, FILTER_VALIDATE_IP, $flag)) {
         $ip_to_check = $rtorrent_ip;
-    } else {
-        $remaining = $deadline - microtime(true);
-        if ($remaining >= 1) {
-            $ip_to_check = get_public_ip($ip_version, $remaining);
+    }
+    if ($deadline - check_port_now() < 1) {
+        return check_port_deadline_result($ip_version, $ip_to_check);
+    }
+    if ($ip_to_check === null) {
+        $ip_to_check = get_public_ip($ip_version, $max_timeout, $deadline);
+        if (!$ip_to_check && $deadline - check_port_now() < 1) {
+            return check_port_deadline_result($ip_version, null);
         }
     }
 
@@ -97,20 +100,16 @@ function get_and_check_ip($ip_version, $use_website, $rtorrent_ip, $rtorrent_por
                 continue;
             }
 
-            $remaining = $deadline - microtime(true);
-            if ($remaining < 1) {
-                break;
+            if ($deadline - check_port_now() < 1) {
+                return check_port_deadline_result($ip_version, $ip_to_check);
             }
-
-            // Provider timeout is an integer number of seconds and must never
-            // exceed the remaining shared budget.
-            $providerTimeout = max(1, (int) floor($remaining));
 
             $status = call_user_func(
                 $checkPortProviders[$provider]["function"],
                 $ip_to_check,
                 $rtorrent_port,
-                $providerTimeout,
+                check_port_request_timeout($deadline, $max_timeout),
+                $deadline,
             );
 
             if ($status === 1 || $status === 2) {
@@ -128,6 +127,21 @@ function get_and_check_ip($ip_version, $use_website, $rtorrent_ip, $rtorrent_por
     }
 
     return ["ip" => "-", "status" => -1];
+}
+
+// Whole seconds a request may wait: what is left before the deadline, at most $max_timeout.
+function check_port_request_timeout($deadline, $max_timeout)
+{
+    return max(1, (int) min($max_timeout, floor($deadline - check_port_now())));
+}
+
+function check_port_deadline_result($ip_version, $ip)
+{
+    error_log("check_port: IPv{$ip_version} skipped: shared deadline exhausted");
+    if ($ip === null && $ip_version == '6' && !check_port_has_ipv6_route()) {
+        return ["ip" => "-", "status" => -1];
+    }
+    return ["ip" => $ip ?? "-", "status" => 0];
 }
 
 // --- Main Execution ---
@@ -149,14 +163,20 @@ $response = [
     "ipv6" => "-", "ipv6_port" => (int) $port, "ipv6_status" => -1,
 ];
 
+$deadline = check_port_now() + $currentCheckPortTimeout;
+// While IPv6 is still to be checked, no IPv4 request may wait more than half the timeout.
+$ipv4MaxTimeout = ($currentUseWebsiteIPv6 !== false)
+    ? max(1, intdiv($currentCheckPortTimeout, 2))
+    : $currentCheckPortTimeout;
+
 if ($currentUseWebsiteIPv4 !== false) {
-    $ipv4_result = get_and_check_ip('4', $currentUseWebsiteIPv4, $ip_glob, $port, $currentCheckPortTimeout);
+    $ipv4_result = get_and_check_ip('4', $currentUseWebsiteIPv4, $ip_glob, $port, $deadline, $ipv4MaxTimeout);
     $response["ipv4"] = $ipv4_result["ip"];
     $response["ipv4_status"] = $ipv4_result["status"];
 }
 
 if ($currentUseWebsiteIPv6 !== false) {
-    $ipv6_result = get_and_check_ip('6', $currentUseWebsiteIPv6, $ip_glob, $port, $currentCheckPortTimeout);
+    $ipv6_result = get_and_check_ip('6', $currentUseWebsiteIPv6, $ip_glob, $port, $deadline, $currentCheckPortTimeout);
     $response["ipv6"] = $ipv6_result["ip"];
     $response["ipv6_status"] = $ipv6_result["status"];
 }

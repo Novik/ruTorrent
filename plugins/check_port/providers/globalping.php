@@ -1,16 +1,15 @@
 <?php
 
 require_once(dirname(dirname(__FILE__)) . "/parse.php");
+require_once(dirname(__DIR__) . "/deadline-snoopy.php");
 /**
  * Checks port status using Globalping.
  *
  * Returns 0 = unknown, 1 = closed, 2 = open.
  */
-function check_port_globalping($ip, $port, $timeout)
+function check_port_globalping($ip, $port, $timeout, $deadline)
 {
-    $client = new Snoopy();
-    $client->read_timeout = max(1, min((int) $timeout, 5));
-    $client->proxy_host = "";
+    $client = new CheckPortSnoopy($deadline, min($timeout, 5));
 
     $payload = json_encode([
         "target" => $ip,
@@ -46,11 +45,12 @@ function check_port_globalping($ip, $port, $timeout)
     }
 
     $id = $created["id"];
-    $deadline = microtime(true) + $client->read_timeout;
+    // The poll window controls when a request can start. Each transfer uses the shared deadline.
+    $pollDeadline = min($deadline, check_port_now() + 5);
 
     for ($poll = 0; $poll < 6; $poll++) {
         if ($poll > 0) {
-            $remaining = $deadline - microtime(true);
+            $remaining = $pollDeadline - check_port_now();
             if ($remaining <= 0) {
                 break;
             }
@@ -58,7 +58,7 @@ function check_port_globalping($ip, $port, $timeout)
             usleep((int) (min(0.5, $remaining) * 1000000));
         }
 
-        if (microtime(true) >= $deadline) {
+        if (check_port_now() >= $pollDeadline) {
             break;
         }
 
