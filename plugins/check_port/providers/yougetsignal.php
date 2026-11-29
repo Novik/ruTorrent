@@ -7,12 +7,13 @@ require_once(dirname(__DIR__) . "/deadline-snoopy.php");
  *
  * @param string $ip The IP address to check
  * @param int $port The port number to check
+ * @param int $timeout Longest wait for each request in seconds
  * @param float $deadline Shared deadline for the port check
  * @return int Status code (0: unknown, 1: closed, 2: open)
  */
-function check_port_yougetsignal($ip, $port, $deadline)
+function check_port_yougetsignal($ip, $port, $timeout, $deadline)
 {
-    $client = new CheckPortSnoopy($deadline);
+    $client = new CheckPortSnoopy($deadline, $timeout);
 
     // The API is the one the site's own front end calls, and it is reached
     // with the headers a browser on that site would send.

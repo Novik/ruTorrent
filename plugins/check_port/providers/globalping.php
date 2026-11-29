@@ -7,9 +7,9 @@ require_once(dirname(__DIR__) . "/deadline-snoopy.php");
  *
  * Returns 0 = unknown, 1 = closed, 2 = open.
  */
-function check_port_globalping($ip, $port, $deadline)
+function check_port_globalping($ip, $port, $timeout, $deadline)
 {
-    $client = new CheckPortSnoopy($deadline, 5);
+    $client = new CheckPortSnoopy($deadline, min($timeout, 5));
 
     $payload = json_encode([
         "target" => $ip,

@@ -16,6 +16,17 @@ function check_port_now()
     return microtime(true);
 }
 
+// Connecting a UDP socket only looks up a route; nothing is sent.
+function check_port_has_ipv6_route()
+{
+    $socket = @stream_socket_client('udp://[2001:db8::1]:9');
+    if ($socket === false) {
+        return false;
+    }
+    fclose($socket);
+    return true;
+}
+
 // Snoopy follows redirects by calling fetch again. Every hop shares the same deadline.
 class CheckPortSnoopy extends Snoopy
 {
