@@ -341,7 +341,17 @@ var theWebUI = {
 
 	getUISettings: function()
 	{
-		this.requestWithoutTimeout("?action=getuisettings", [this.initSettings, this], true);
+		const retryDelay = 1000;
+		const maxRetries = 2;
+		const requestSettings = (retriesLeft) => {
+			this.requestWithoutTimeout("?action=getuisettings", [this.initSettings, this], true, (...args) => {
+				if (retriesLeft > 0)
+					window.setTimeout(() => requestSettings(retriesLeft - 1), retryDelay);
+				else
+					this.error(...args);
+			});
+		};
+		requestSettings(maxRetries);
 	},
 
 	loadPlugins: function() {
