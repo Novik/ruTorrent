@@ -14,7 +14,7 @@ for (const src of ["../lang/en.js", "../js/common.js", "../js/stable.js", "../js
 
 const HASH = "A".repeat(40);
 const SECOND = "B".repeat(40);
-const URL = "http://plan28-j5.invalid/announce";
+const URL = "http://tracker.example.invalid/announce";
 const STATUS = ["t.success_counter", "t.failed_counter", "t.success_time_last", "t.failed_time_last"];
 const MESSAGES = ["t.error_message", "t.warning_message"];
 const PLUGIN = "t.scrape_counter=";
@@ -64,6 +64,29 @@ test("the tracker column renders the real daemon failure as text with its full t
   expect(trackerColumn.text).toBe("Status");
   expect(cell.textContent).toBe(status);
   expect(cell.title).toBe(status);
+});
+
+test("renders markup in a tracker message as text", () => {
+  const hostile = '<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>" onmouseover="window.__xss=3';
+  const trackers = makeStub().gettrackersResponse([
+    row(URL, 1, 0, 1, 0, 240, hostile, ""),
+    row(URL, 1, 1, 0, 240, 0, "", hostile),
+  ])[HASH];
+  const trackerColumn = theWebUI.tables.trk.columns.find(({ id }) => id === "status");
+  for (const { status } of trackers) {
+    const table = Object.create(dxSTable.prototype);
+    table.dCont = $('<div id="trk"><table><colgroup><col></colgroup><thead><tr><td></td></tr></thead><tbody></tbody></table></div>');
+    table.colsdata = [{ ...trackerColumn, enabled: true }];
+    table.colOrder = [0];
+    table.rowdata = { tracker: { fmtdata: [status] } };
+    const cell = table.createRow([status], "tracker", null).cells[0];
+    document.body.appendChild(cell);
+    expect(status).toContain(hostile);
+    expect(cell.textContent).toBe(status);
+    expect(cell.title).toBe(status);
+    expect(cell.querySelectorAll("img, script, [onerror], [onmouseover]")).toHaveLength(0);
+  }
+  expect(window.__xss).toBeUndefined();
 });
 
 test("uses the latest result, with disabled tracker and zero attempts taking precedence", () => {

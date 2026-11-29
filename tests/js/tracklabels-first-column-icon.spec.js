@@ -170,7 +170,7 @@ test.each([
     expect($("#ts-label").attr("title")).toBe(tooltip);
     expect(tables.trk.updateRows).toHaveBeenLastCalledWith(theWebUI.trackers[HASH]);
     expect(theWebUI.trackers[other][0].name).toBe("http://second.example.net/announce");
-    expect(theWebUI.trackerNames).toEqual(["example.net", "plan28-j5.invalid"]);
+    expect(theWebUI.trackerNames).toEqual(["example.invalid", "example.net"]);
   } finally {
     ajax.mockRestore();
   }
