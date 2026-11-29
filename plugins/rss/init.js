@@ -100,7 +100,8 @@ catlist.switchLabel = function(panelId, targetId, toggle=false, range=false)
 
 plugin.resizeTop = theWebUI.resizeTop.bind(theWebUI);
 theWebUI.resizeTop = function (w, h) {
-	theWebUI.getTable("rss").resize(w, h);
+	if (theWebUI.configured)
+		theWebUI.getTable("rss").resize(w, h);
 	plugin.resizeTop(w, h);
 }
 
