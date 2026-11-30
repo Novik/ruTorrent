@@ -261,6 +261,7 @@ if ($handle = opendir('../plugins')) {
             }
             $jResult .= "theWebUI.systemInfo.rTorrent = { started: true, iVersion : " . $theSettings->iVersion . ", version : '"
                 . $theSettings->version . "', libVersion : '" . $theSettings->libVersion . "', apiVersion : " . $theSettings->apiVersion
+                . ", trackerStatusCommands : " . json_encode($theSettings->trackerStatusCommands)
                 . ", socketAllocBudget : " . $theSettings->socketAllocBudget
                 . ", socketHttpAllocMax : " . $theSettings->socketHttpAllocMax
                 . ", socketFilesAllocMax : " . $theSettings->socketFilesAllocMax

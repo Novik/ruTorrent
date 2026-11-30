@@ -19,19 +19,21 @@ class GetpluginsRtorrentResponder
     private $gids;
     private $home;
     private $version;
+    private $methods;
 
     /**
      * $uid and $gids are what execute.capture reports as the rTorrent user,
      * which is the identity the badTempPath2 family of checks asks about.
      * $version is what system.client_version reports; null keeps the probe
-     * fixture's own.
+     * fixture's own. $methods supplies the additional system.listMethods names.
      */
-    public function __construct($uid = 1000, $gids = '1000 1001', $home = '/home/rtorrent', $version = null)
+    public function __construct($uid = 1000, $gids = '1000 1001', $home = '/home/rtorrent', $version = null, $methods = null)
     {
         $this->uid = $uid;
         $this->gids = $gids;
         $this->home = $home;
         $this->version = $version;
+        $this->methods = $methods;
     }
 
     public function __invoke($body, $methods = [])
@@ -43,6 +45,9 @@ class GetpluginsRtorrentResponder
         }
         if (($single === 'system.client_version') && ($this->version !== null)) {
             return [$this->version];
+        }
+        if (($single === 'system.listMethods') && ($this->methods !== null)) {
+            return array_merge(['system.listMethods'], $this->methods);
         }
         $responder = RtorrentProbeFixture::responder();
         return $responder($body);

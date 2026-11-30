@@ -2,14 +2,20 @@ import { readFileSync } from "fs";
 
 window.$ = require("jquery");
 
-// The real stable.js and the real tracklabels plugin: what is under test is
-// the DOM of a row once the plugin has written a tracker into it.
-window.TYPE_STRING = "string";
-window.TYPE_NUMBER = "number";
-window.TYPE_PROGRESS = "progress";
-window.TYPE_STRING_LABEL = "label";
-window.theUILang = { Tracker: "Tracker" };
-window.theRequestManager = { addRequest: () => 0 };
+// Run the real table, WebUI and tracklabels plugin together.
+// This fixture creates its own table, so the application's bootstrap stays idle.
+function loadScript(src) {
+  const script = document.createElement("script");
+  const source = readFileSync(src, "utf8");
+  script.textContent = src === "../js/webui.js" ?
+    source.replace(/\n\$\(document\)\.ready\(function\(\)\n\{[\s\S]*?\n\}\);\s*$/, "") : source;
+  document.body.appendChild(script);
+}
+
+for (const src of ["../lang/en.js", "../js/common.js", "../js/stable.js", "../js/graph.js", "../js/rtorrent.js", "../js/webui.js"]) {
+  loadScript(src);
+}
+
 window.thePlugins = { isInstalled: () => false };
 window.plugin = {
   loadLang() {},
@@ -19,13 +25,8 @@ window.plugin = {
   enabled: true,
 };
 const tables = {};
-window.theWebUI = {
+Object.assign(window.theWebUI, {
   resource: {},
-  torrents: {},
-  trackers: {},
-  tables: { trt: { columns: [] } },
-  config() {},
-  addTrackers() {},
   getTable: (id) => tables[id],
   categoryList: {
     refreshPanel: { plabel: () => [] },
@@ -33,13 +34,8 @@ window.theWebUI = {
     rescan() {},
     refreshAndSyncPanel() {},
   },
-};
-
-for (const src of ["../lang/en.js", "../js/common.js", "../js/stable.js", "../plugins/tracklabels/init.js"]) {
-  const scriptEl = document.createElement("script");
-  scriptEl.textContent = readFileSync(src, { encoding: "utf-8" });
-  document.body.appendChild(scriptEl);
-}
+});
+loadScript("../plugins/tracklabels/init.js");
 
 const HASH = "E47249CE09FEE3AD99A38C6AEC5666E2FF134C64";
 const COLUMNS = [
@@ -130,4 +126,52 @@ describe("status icon in the first column", () => {
     expect(trackerCell.querySelectorAll(".stable-icon").length).toBe(0);
     expect(trackerCell.textContent).toBe("example.org");
   });
+});
+
+test.each([
+  ["new second torrent", []],
+  ["second torrent cached without status", [{ name: "http://old.example.edu/announce", group: 0 }]],
+])("tracklabels keeps details for a selected torrent when a bulk reply arrives later (%s)", (_, cached) => {
+  const other = "B".repeat(40);
+  const array = (inner) => `<value><array><data>${inner}</data></array></value>`;
+  const tracker = (url) => array(`<value><string>${url}</string></value>` + [1, 1, 0, 0, 0, 0, 600, 0]
+    .map((n) => `<value><i8>${n}</i8></value>`).join(""));
+  const bulk = `<methodResponse><params><param>${array(
+    array(array(tracker("http://stale.example.com/announce"))) +
+    array(array(tracker("http://second.example.net/announce")))
+  )}</param></params></methodResponse>`;
+  const parse = (source) => new DOMParser().parseFromString(source, "text/xml");
+  const bulkReply = $.Deferred();
+  const detailReply = $.Deferred();
+  const ajax = jest.spyOn($, "ajax").mockReturnValueOnce(bulkReply).mockReturnValueOnce(detailReply);
+  const xhr = { getResponseHeader: () => null };
+  document.body.innerHTML = '<span id="ts-label"></span><span id="ts"></span>';
+  tables.trk = { updateRows: jest.fn() };
+  tables.trt = { getColById: () => 0, setValue() {} };
+  Object.assign(theWebUI, {
+    systemInfo: { rTorrent: { trackerStatusCommands: ["t.success_counter", "t.failed_counter",
+      "t.success_time_last", "t.failed_time_last", "t.error_message", "t.warning_message"] } },
+    dID: HASH,
+    torrents: { [HASH]: { msg: "", comment: "" }, [other]: {} },
+    trackers: cached.length ? { [other]: cached } : {},
+  });
+
+  try {
+    theWebUI.getAllTrackers([HASH, other]);
+    theWebUI.getTrackers(HASH, true);
+    detailReply.resolve(parse(readFileSync("js/tracker-status-response.xml", "utf8")), "success", xhr);
+    const status = theWebUI.trackers[HASH][0].status;
+    const tooltip = $("#ts-label").attr("title");
+    expect(status).toMatch(/^Error: /);
+    expect(tooltip).toContain("1 of 1 trackers failed");
+
+    bulkReply.resolve(parse(bulk), "success", xhr);
+    expect(theWebUI.trackers[HASH][0].status).toBe(status);
+    expect($("#ts-label").attr("title")).toBe(tooltip);
+    expect(tables.trk.updateRows).toHaveBeenLastCalledWith(theWebUI.trackers[HASH]);
+    expect(theWebUI.trackers[other][0].name).toBe("http://second.example.net/announce");
+    expect(theWebUI.trackerNames).toEqual(["example.invalid", "example.net"]);
+  } finally {
+    ajax.mockRestore();
+  }
 });

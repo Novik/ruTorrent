@@ -146,6 +146,22 @@ function prepareWebUI(started) {
   });
 }
 
+function prepareConfig() {
+  document.body.innerHTML +=
+    '<div id="cover"></div><div id="maincont"></div><div id="t"></div>' +
+    '<div id="tdetails"></div><div id="VDivider"></div><div id="HDivider"></div>' +
+    '<div id="offcanvas-sidepanel"></div><div id="lcont"></div>' +
+    '<input id="query"><div id="PeerList"><div class="stable-body"></div></div>' +
+    '<div id="trt-scp"></div>';
+  window.theTabs = { show: jest.fn() };
+  window.theDialogManager = { setEffects: jest.fn(), visible: [] };
+  window.thePlugins = { list: {}, isInstalled: () => false };
+  theWebUI.tables.trt.obj.scp = "#trt-scp";
+  theWebUI.updateQuickSearch = jest.fn();
+  theWebUI.createSpeedGraph = jest.fn();
+  theWebUI.prsSelect = jest.fn();
+}
+
 // php/getplugins.php emits each plugin's init.js inside
 // (function () { var plugin = new rPlugin(...); <init.js> })(), so plugin is
 // local to the file and so is everything the file declares. Loading one any
@@ -303,6 +319,26 @@ describe("whether the daemon state follows the daemon", () => {
     expect(noty).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["visible General with tracker getters", "gcont", 1, ["t.success_counter"], true],
+    ["visible General without tracker getters", "gcont", 1, [], false],
+    ["hidden General with tracker getters", "gcont", 0, ["t.success_counter"], false],
+    ["Trackers without status getters", "TrackerList", 1, [], true],
+    ["torrent list with tracker getters", "lcont", 1, ["t.success_counter"], false],
+  ])("refreshes the selected torrent's trackers only when needed: %s", async (_, tab, show, commands, refresh) => {
+    const hash = h("A");
+    theWebUI.activeView = tab;
+    theWebUI.dID = hash;
+    theWebUI.settings["webui.show_dets"] = show;
+    theWebUI.systemInfo.rTorrent.trackerStatusCommands = commands;
+    theWebUI.request = jest.fn();
+
+    theWebUI.addTorrents({ torrents: { [hash]: { name: "selected" } } });
+    await Promise.resolve();
+
+    expect(theWebUI.request.mock.calls.map(([query]) => query)).toEqual(refresh ? ["?action=gettrackers&hash=" + hash] : []);
+  });
+
   it("goes down and comes back as many times as the daemon does", async () => {
     for (let round = 0; round < 3; round++) {
       pollFails(500, OUTAGE, { "X-rTorrent-State": "unreachable" });
@@ -435,19 +471,7 @@ describe("the guards the daemon state drives", () => {
   // js/webui.js:454 and :494 -- read when config() runs, which is once, from
   // initFinish() at startup. Same standing as the two above.
   it("webui.js config(): hides the details pane and says there is no list", () => {
-    document.body.innerHTML +=
-      '<div id="cover"></div><div id="maincont"></div><div id="t"></div>' +
-      '<div id="tdetails"></div><div id="VDivider"></div><div id="HDivider"></div>' +
-      '<div id="offcanvas-sidepanel"></div><div id="lcont"></div>' +
-      '<input id="query"><div id="PeerList"><div class="stable-body"></div></div>' +
-      '<div id="trt-scp"></div>';
-    window.theTabs = { show: jest.fn() };
-    window.theDialogManager = { setEffects: jest.fn(), visible: [] };
-    window.thePlugins = { list: {}, isInstalled: () => false };
-    theWebUI.tables.trt.obj.scp = "#trt-scp";
-    theWebUI.updateQuickSearch = jest.fn();
-    theWebUI.createSpeedGraph = jest.fn();
-    theWebUI.prsSelect = jest.fn();
+    prepareConfig();
 
     theWebUI.systemInfo.rTorrent.started = false;
     theWebUI.config();
@@ -466,5 +490,22 @@ describe("the guards the daemon state drives", () => {
     expect($("#tdetails")[0].style.display).not.toBe("none");
     expect($("#VDivider")[0].style.display).not.toBe("none");
     expect($("#trt-scp").text()).toBe("");
+  });
+
+  it.each([
+    ["without tracker getters", [], []],
+    ["with tracker getters", ["t.success_counter"], ["status"]],
+  ])("builds the Trackers table %s", (_, commands, extraColumns) => {
+    prepareConfig();
+    theWebUI.systemInfo.rTorrent.trackerStatusCommands = commands;
+    const trackerTable = theWebUI.tables.trk.obj;
+    trackerTable.create = jest.fn();
+
+    theWebUI.config();
+
+    const columns = trackerTable.create.mock.calls[0][1];
+    expect(columns.map(({ id }) => id)).toEqual([
+      "name", "type", "enabled", "group", "seeds", "peers", "downloaded", "last", "interval", "private", ...extraColumns,
+    ]);
   });
 });

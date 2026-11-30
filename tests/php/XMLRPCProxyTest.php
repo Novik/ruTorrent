@@ -468,6 +468,16 @@ class XMLRPCProxyTest extends TestCase
         );
     }
 
+    public function testTrackerStatusGettersAreForwardedUnchanged()
+    {
+        $sent = $this->multicall([
+            str_repeat('A', 40), '', 't.url=', 't.success_counter=', 't.failed_counter=',
+            't.success_time_last=', 't.failed_time_last=', 't.error_message=', 't.warning_message=',
+        ], [], 't.multicall');
+        $this->assertEquals($sent, rXMLRPCRequest::$lastPayload);
+        $this->assertTrue(rXMLRPCRequest::$lastTrusted === false);
+    }
+
     public function testMulticallNeverSilentlyDropsACommand()
     {
         $this->multicall(['', 'main', 'd.custom1.set=label', 'd.name=']);
@@ -1062,10 +1072,10 @@ class XMLRPCProxyTest extends TestCase
 
     // ---- multicalls carry commands too ----
 
-    private function multicall($params, $safeParams = ['d.custom1.set'])
+    private function multicall($params, $safeParams = ['d.custom1.set'], $method = 'd.multicall2')
     {
         $this->resetMocks();
-        $xml = '<?xml version="1.0"?><methodCall><methodName>d.multicall2</methodName><params>';
+        $xml = '<?xml version="1.0"?><methodCall><methodName>' . $method . '</methodName><params>';
         foreach ($params as $param) {
             $xml .= '<param><value><string>' . htmlspecialchars($param, ENT_NOQUOTES)
                 . '</string></value></param>';

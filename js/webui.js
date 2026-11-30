@@ -71,7 +71,8 @@ var theWebUI = {
 				{ text: theUILang.scrapeDownloaded,	width: "80px", 	id: "downloaded",	type: TYPE_NUMBER },
 				{ text: theUILang.scrapeUpdate,		width: "85px", 	id: "last",		type: TYPE_NUMBER },
 				{ text: theUILang.trkInterval,		width: "80px", 	id: "interval",		type: TYPE_NUMBER },
-				{ text: theUILang.trkPrivate, 		width: "60px", 	id: "private",		type: TYPE_STRING, 	"align" : ALIGN_RIGHT}
+				{ text: theUILang.trkPrivate, 		width: "60px", 	id: "private",		type: TYPE_STRING, 	"align" : ALIGN_RIGHT},
+				{ text: theUILang.Status,		width: "160px",	id: "status",		type: TYPE_STRING,	titled: true }
 			],
 			container:	"TrackerList",
 			format:		theFormatter.trackers,
@@ -207,6 +208,7 @@ var theWebUI = {
 	files:		{},
 	dirs:		{},
 	trackers:	{},
+	trackerRequest: null,
 	props:		{},
 	peers:		{},
 	dID:		"",
@@ -474,7 +476,10 @@ var theWebUI = {
 			if (ndx === 'trt' && theWebUI.settings["webui.normalize_torrent_name"]) {
 				table.columns.find(c => c.id === 'name').type = TYPE_STRING_LABEL;
 			}
-			table.obj.create($$(table.container), table.columns, ndx);
+			const columns = ndx === "trk" && !theWebUI.systemInfo.rTorrent.trackerStatusCommands?.length
+				? table.columns.filter(({ id }) => id !== "status")
+				: table.columns;
+			table.obj.create($$(table.container), columns, ndx);
 			// legacy support of numeric sortId, sortId2
 			for(const name of ['sortId', 'sortId2']) {
 				const col = Number.parseInt(table.obj[name]);
@@ -1275,7 +1280,17 @@ var theWebUI = {
 			table.clearRows();
 			table.updateRows(this.trackers[hash] || {});
 		}
-		this.request("?action=gettrackers&hash=" + hash, [this.addTrackers, this]);
+		if (!isUpdate || this.trackerRequest?.hash !== hash)
+			this.trackerRequest = { hash, sent: 0, applied: 0 };
+		const trackerRequest = this.trackerRequest;
+		const sequence = ++trackerRequest.sent;
+		this.request("?action=gettrackers&hash=" + hash, (data) => {
+			// A newer request may still be pending. Keep the latest reply that has arrived.
+			if (this.trackerRequest !== trackerRequest || sequence <= trackerRequest.applied)
+				return;
+			trackerRequest.applied = sequence;
+			this.addTrackers(data);
+		});
 	},
 
 	getAllTrackers: function(arr)
@@ -1284,7 +1299,12 @@ var theWebUI = {
 		for(var i=0; i<arr.length; i++)
 			req+=("&hash=" + arr[i]);
 		if(arr.length)
-	      		this.request(req, [this.addTrackers, this]);
+			this.request(req, (data) => {
+				// Bulk replies lack per-tracker status. Preserve any detail already cached.
+				const entries = Object.entries(data).filter(([hash]) =>
+					!this.trackers[hash]?.some((trk) => trk.status));
+				this.addTrackers(Object.fromEntries(entries));
+			});
    	},
 
 	addTrackers: function(data)
@@ -1296,8 +1316,8 @@ var theWebUI = {
 				trk.last = iv(trk.last) ? $.now()/1000 - iv(trk.last) - theWebUI.deltaTime/1000 : -1;
 				trk.attr = { ...trk.attr, id: hash + "_t_" + i };
 			}
+			this.trackers[hash] = trackers;
 		}
-		Object.assign(this.trackers, data);
 		table.updateRows(this.trackers[this.dID] || {});
 		this.updateDetails();
 	},
@@ -1937,7 +1957,9 @@ var theWebUI = {
 				   detailsTorrent.downloaded !== oldDetailsTorrent?.downloaded)
 					theWebUI.updateFiles(theWebUI.dID);
 
-				if(theWebUI.activeView === 'TrackerList')
+				if (theWebUI.activeView === 'TrackerList' ||
+					(theWebUI.activeView === 'gcont' && this.settings['webui.show_dets'] &&
+						theWebUI.systemInfo.rTorrent.trackerStatusCommands?.length))
 					theWebUI.updateTrackers(theWebUI.dID);
 
 				if(theWebUI.activeView === 'PeerList')
@@ -2360,6 +2382,8 @@ var theWebUI = {
         clearDetails: function()
 	{
 		$(".det").text("");
+		this.trackerRequest = null;
+		$("#ts, #ts-label").removeAttr("title");
 		this.getTable("fls").clearRows();
 		this.getTable("trk").clearRows();
 		this.getTable("prs").clearRows();
@@ -2386,6 +2410,15 @@ var theWebUI = {
 			$("#tu").text(trackers.length ? (trackers[0].name  + (trackers.length > 1 ? ` ${theUILang.of} ${d.tracker_size}` : '')) : `${d.tracker_size}`);
 	        	$("#hs").text(this.dID.substring(0,40));
 			$("#ts").html(getClickableTrackerStatus(d.msg));
+			const tooltip = $("#ts, #ts-label");
+			const failed = trackers.filter((trk) => trk.failed);
+			if (failed.length) {
+				const summary = theUILang.trkFailedSummary
+					.replace("%1", failed.length).replace("%2", trackers.length);
+				tooltip.attr("title", [summary, ...failed.map((trk) => trk.name + " — " + trk.status)].join("\n"));
+			}
+			else
+				tooltip.removeAttr("title");
 			$("#cmt").empty().append(linkifyToNodes(d.comment));
 			$("#dsk").text((d.free_diskspace=='0') ? '' : theConverter.bytes(d.free_diskspace,'details'));
 		}
