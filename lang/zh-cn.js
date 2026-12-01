@@ -278,6 +278,8 @@ var theUILang =
  trkWorking			: "正常",
  trkNotAnnounced			: "尚未通告",
  trkFailedSummary			: "%2 个 Tracker 中有 %1 个出错",
+ trkWarningSummary			: "%2 个 Tracker 中有 %1 个警告",
+ trkWorkingSummary			: "%2 个 Tracker 中有 %1 个正常",
  logAutoSwitch			: "自动切换到 '日志' 标签",
  showStateLabelSize		: "Show label size in State panel",
  showLabelSize			: "显示标签尺寸",

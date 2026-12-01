@@ -278,6 +278,8 @@ var theUILang =
  trkWorking			: "Working",
  trkNotAnnounced			: "Not announced",
  trkFailedSummary			: "%1 of %2 trackers failed",
+ trkWarningSummary			: "Warning on %1 of %2 trackers",
+ trkWorkingSummary			: "Working: %1 of %2 trackers",
  logAutoSwitch			: "Automatically switch to the 'Log' tab",
  showStateLabelSize		: "Show label size in the State panel",
  showLabelSize			: "Show label size in the Labels panel",

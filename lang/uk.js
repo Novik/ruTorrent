@@ -278,6 +278,8 @@ var theUILang =
  trkWorking			: "Працює",
  trkNotAnnounced			: "Не опитувався",
  trkFailedSummary			: "Помилка у %1 з %2 трекерів",
+ trkWarningSummary			: "Попередження у %1 з %2 трекерів",
+ trkWorkingSummary			: "Працює %1 з %2 трекерів",
  logAutoSwitch			: "Автоперемикання на вкладку «Журнал»",
  showStateLabelSize		: "Show label size in State panel",
  showLabelSize			: "Показувати розмір файлів для міток",

@@ -278,6 +278,8 @@ var theUILang =
  trkWorking			: "কাজ করছে",
  trkNotAnnounced			: "এখনও ঘোষণা করা হয়নি",
  trkFailedSummary			: "%2টি ট্র্যাকারের মধ্যে %1টি ব্যর্থ",
+ trkWarningSummary			: "%2টি ট্র্যাকারের মধ্যে %1টিতে সতর্কতা",
+ trkWorkingSummary			: "%2টি ট্র্যাকারের মধ্যে %1টি কাজ করছে",
  logAutoSwitch			: "'লগ' ট্যাবে স্বয়ংক্রিয়ভাবে স্যুইচ করুন",
  showStateLabelSize		: "স্টেট সাইজ দেখুন",
  showLabelSize			: "লেবেল সাইজ দেখুন",

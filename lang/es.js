@@ -278,6 +278,8 @@ var theUILang =
  trkWorking			: "Funciona",
  trkNotAnnounced			: "Sin contactar todavía",
  trkFailedSummary			: "Fallaron %1 de %2 rastreadores",
+ trkWarningSummary			: "Advertencia en %1 de %2 rastreadores",
+ trkWorkingSummary			: "Funcionan %1 de %2 rastreadores",
  logAutoSwitch			: "Autoswitch to 'Log' tab",
  showStateLabelSize		: "Show label size in State panel",
  showLabelSize			: "Show label size in Labels panel",

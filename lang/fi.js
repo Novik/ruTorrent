@@ -278,6 +278,8 @@ var theUILang =
  trkWorking			: "Toimii",
  trkNotAnnounced			: "Ei vielä yhteydenottoa",
  trkFailedSummary			: "Virhe %1/%2 seurantapalvelimessa",
+ trkWarningSummary			: "Varoitus %1/%2 seurantapalvelimessa",
+ trkWorkingSummary			: "Toimii: %1/%2 seurantapalvelinta",
  logAutoSwitch			: "Autoswitch to 'Log' tab",
  showStateLabelSize		: "Show label size in State panel",
  showLabelSize			: "Show label size in Labels panel",

@@ -279,6 +279,8 @@ var theUILang =
  trkWorking			: "Funzionante",
  trkNotAnnounced			: "Non ancora contattato",
  trkFailedSummary			: "%1 tracker su %2 con errori",
+ trkWarningSummary			: "%1 tracker su %2 con avvisi",
+ trkWorkingSummary			: "%1 tracker su %2 funzionanti",
  logAutoSwitch			: "Passa in automatico alla scheda 'Eventi'",
  showStateLabelSize		: "Mostra la dimensione su 'Stato'",
  showLabelSize			: "Mostra la dimensione su 'Etichette' e 'Tracker'",

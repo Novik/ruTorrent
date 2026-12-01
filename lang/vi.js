@@ -276,6 +276,8 @@ var theUILang =
  trkWorking			: "Hoạt động",
  trkNotAnnounced			: "Chưa liên hệ",
  trkFailedSummary			: "%1 trong số %2 trình theo dõi gặp lỗi",
+ trkWarningSummary			: "%1 trong số %2 trình theo dõi có cảnh báo",
+ trkWorkingSummary			: "%1 trong số %2 trình theo dõi hoạt động",
  logAutoSwitch			: "Tự chuyển qua thẻ 'Nhật ký'",
  showStateLabelSize		: "Show label size in State panel",
  showLabelSize			: "Show label size in Labels panel",

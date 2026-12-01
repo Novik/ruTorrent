@@ -278,6 +278,8 @@ var theUILang =
  trkWorking			: "Darbojas",
  trkNotAnnounced			: "Vēl nav sazinājies",
  trkFailedSummary			: "Kļūda %1 no %2 trakeriem",
+ trkWarningSummary			: "Brīdinājums %1 no %2 trakeriem",
+ trkWorkingSummary			: "Darbojas %1 no %2 trakeriem",
  logAutoSwitch			: "Autoswitch to 'Log' tab",
  showStateLabelSize		: "Show label size in State panel",
  showLabelSize			: "Show label size in Labels panel",

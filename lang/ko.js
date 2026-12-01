@@ -276,6 +276,8 @@ var theUILang =
  trkWorking			: "정상",
  trkNotAnnounced			: "아직 알리지 않음",
  trkFailedSummary			: "트래커 %2개 중 %1개 실패",
+ trkWarningSummary			: "트래커 %2개 중 %1개 경고",
+ trkWorkingSummary			: "트래커 %2개 중 %1개 정상",
  logAutoSwitch			: "'로그' 탭으로 알아서 전환",
  showStateLabelSize		: "Show label size in State panel",
  showLabelSize			: "라벨 크기 표시",

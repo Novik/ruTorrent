@@ -276,6 +276,8 @@ var theUILang =
  trkWorking			: "正常",
  trkNotAnnounced			: "尚未通報",
  trkFailedSummary			: "%2 個 Tracker 中有 %1 個發生錯誤",
+ trkWarningSummary			: "%2 個 Tracker 中有 %1 個發出警告",
+ trkWorkingSummary			: "%2 個 Tracker 中有 %1 個正常",
  logAutoSwitch			: "Autoswitch to 'Log' tab",
  showStateLabelSize		: "Show label size in State panel",
  showLabelSize			: "Show label size in Labels panel",

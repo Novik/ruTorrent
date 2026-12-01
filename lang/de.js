@@ -278,6 +278,8 @@ var theUILang =
  trkWorking			: "Funktioniert",
  trkNotAnnounced			: "Noch nicht kontaktiert",
  trkFailedSummary			: "%1 von %2 Trackern melden Fehler",
+ trkWarningSummary			: "%1 von %2 Trackern melden Warnungen",
+ trkWorkingSummary			: "%1 von %2 Trackern funktionieren",
  logAutoSwitch			: "Automatisch zum 'Log' wechseln",
  showStateLabelSize		: "Show label size in State panel",
  showLabelSize			: "Zeige Gruppengröße",

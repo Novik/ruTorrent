@@ -278,6 +278,8 @@ var theUILang =
  trkWorking			: "Werkt",
  trkNotAnnounced			: "Nog niet benaderd",
  trkFailedSummary			: "%1 van de %2 trackers geven een fout",
+ trkWarningSummary			: "%1 van de %2 trackers geven een waarschuwing",
+ trkWorkingSummary			: "%1 van de %2 trackers werken",
  logAutoSwitch			: "Autoswitch to 'Log' tab",
  showStateLabelSize		: "Show label size in State panel",
  showLabelSize			: "Show label size in Labels panel",

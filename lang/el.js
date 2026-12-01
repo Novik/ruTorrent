@@ -276,6 +276,8 @@ var theUILang =
  trkWorking			: "Λειτουργεί",
  trkNotAnnounced			: "Χωρίς επικοινωνία ακόμη",
  trkFailedSummary			: "Απέτυχαν %1 από %2 trackers",
+ trkWarningSummary			: "Προειδοποίηση σε %1 από %2 trackers",
+ trkWorkingSummary			: "Λειτουργούν %1 από %2 trackers",
  logAutoSwitch			: "Αυτόματη μετάβαση στην καρτέλα 'Καταγραφέας'",
  showStateLabelSize		: "Προβολή μεγέθους στην κατάσταση",
  showLabelSize			: "Προβολή συνολικού μεγέθους ανά ετικέτα",

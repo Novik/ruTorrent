@@ -278,6 +278,8 @@ var theUILang =
  trkWorking			: "Funguje",
  trkNotAnnounced			: "Zatiaľ nekontaktovaný",
  trkFailedSummary			: "Chyba pri %1 z %2 trackerov",
+ trkWarningSummary			: "Upozornenie pri %1 z %2 trackerov",
+ trkWorkingSummary			: "Funguje %1 z %2 trackerov",
  logAutoSwitch			: "Autoswitch to 'Log' tab",
  showStateLabelSize		: "Show label size in State panel",
  showLabelSize			: "Show label size in Labels panel",

@@ -278,6 +278,8 @@ var theUILang =
  trkWorking			: "Működik",
  trkNotAnnounced			: "Még nem történt bejelentés",
  trkFailedSummary			: "%2 trackerből %1 hibás",
+ trkWarningSummary			: "%2 trackerből %1 figyelmeztet",
+ trkWorkingSummary			: "%2 trackerből %1 működik",
  logAutoSwitch			: "Automatikus váltás a 'Log' fülre",
  showStateLabelSize		: "Általános fülön méret megjelenítése",
  showLabelSize			: "Címke fülön méret megjelenítése",

@@ -276,6 +276,8 @@ var theUILang =
  trkWorking			: "Radi",
  trkNotAnnounced			: "Još nije kontaktiran",
  trkFailedSummary			: "Greška kod %1 od %2 trekera",
+ trkWarningSummary			: "Upozorenje kod %1 od %2 trekera",
+ trkWorkingSummary			: "Radi %1 od %2 trekera",
  logAutoSwitch			: "Autoswitch to 'Log' tab",
  showStateLabelSize		: "Show label size in State panel",
  showLabelSize			: "Show label size in Labels panel",

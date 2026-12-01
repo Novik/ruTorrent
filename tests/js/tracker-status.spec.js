@@ -13,7 +13,6 @@ for (const src of ["../lang/en.js", "../js/common.js", "../js/stable.js", "../js
 }
 
 const HASH = "A".repeat(40);
-const SECOND = "B".repeat(40);
 const URL = "http://tracker.example.invalid/announce";
 const STATUS = ["t.success_counter", "t.failed_counter", "t.success_time_last", "t.failed_time_last"];
 const MESSAGES = ["t.error_message", "t.warning_message"];
@@ -33,7 +32,6 @@ beforeEach(() => {
   theWebUI.trackers = {};
   theWebUI.torrents = {
     [HASH]: { msg: "Tracker: [original https://tracker.test/status]", comment: "" },
-    [SECOND]: { msg: "Tracker: [another status]", comment: "" },
   };
 });
 
@@ -103,6 +101,9 @@ test("uses the latest result, with disabled tracker and zero attempts taking pre
     "Disabled", "Not announced", "Error: " + hostile,
     "Warning: " + hostile, "Working", "Working",
   ]);
+  expect(data[HASH].map(({ state }) => state)).toEqual([
+    "disabled", "unannounced", "error", "warning", "working", "working",
+  ]);
 
   const table = Object.create(dxSTable.prototype);
   expect(table.setCellText($("<div>"), TYPE_STRING, data[HASH][2].status).find("img")).toHaveLength(0);
@@ -126,33 +127,6 @@ test("reads a warning getter even when the daemon does not list the error getter
   theWebUI.systemInfo.rTorrent.trackerStatusCommands = [...STATUS, "t.warning_message"];
   const tracker = makeStub().gettrackersResponse([row(URL, 1, 1, 0, 240, 0, "retry later")])[HASH][0];
   expect(tracker.status).toBe("Warning: retry later");
-});
-
-test("offers only the selected torrent's failures and clears the tooltip after a selection change", () => {
-  const details = makeStub().gettrackersResponse([
-    row(URL, 1, 0, 1, 0, 240, "<b>offline</b>", ""),
-    row("http://good.test/announce", 1, 1, 0, 240, 0, "", "old warning"),
-    row("http://disabled.test/announce", 0, 0, 1, 0, 240, "offline", ""),
-  ]);
-  theWebUI.getTable = () => ({ updateRows() {}, clearRows() {} });
-  theWebUI.addTrackers(details);
-  expect($("#ts").text()).toBe(theWebUI.torrents[HASH].msg);
-  expect($("#ts a").attr("href")).toBe("https://tracker.test/status");
-  expect($("#ts").attr("title")).toBe("1 of 3 trackers failed\n" + URL + " — Error: <b>offline</b>");
-  expect($("#ts b")).toHaveLength(0);
-  theWebUI.torrents[HASH].msg = "";
-  theWebUI.updateDetails();
-  expect($("#ts").text()).toBe("");
-  expect($("#ts-label").attr("title")).toContain("1 of 3 trackers failed");
-  theWebUI.dID = SECOND;
-  theWebUI.updateDetails();
-  expect($("#ts").attr("title")).toBeUndefined();
-  expect($("#ts-label").attr("title")).toBeUndefined();
-  theWebUI.dID = HASH;
-  theWebUI.updateDetails();
-  theWebUI.clearDetails();
-  expect($("#ts").attr("title")).toBeUndefined();
-  expect($("#ts-label").attr("title")).toBeUndefined();
 });
 
 test("keeps the newest applied detail when the same torrent's requests finish out of order", () => {
@@ -180,7 +154,7 @@ test("keeps the newest applied detail when the same torrent's requests finish ou
     replies[1](failed());
     expect(table.updateRows).toHaveBeenCalledTimes(2);
     expect(theWebUI.trackers[HASH][0].status).toBe("Working");
-    expect($("#ts-label").attr("title")).toBeUndefined();
+    expect($("#ts-label").attr("title")).toBe(theWebUI.torrents[HASH].msg + "\n" + URL + " — Working");
 
     theWebUI.getTrackers(HASH, true);
     theWebUI.getTrackers(HASH);

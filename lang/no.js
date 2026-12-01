@@ -278,6 +278,8 @@ var theUILang =
  trkWorking			: "Virker",
  trkNotAnnounced			: "Ikke kontaktet ennå",
  trkFailedSummary			: "Feil hos %1 av %2 sporere",
+ trkWarningSummary			: "Advarsel hos %1 av %2 sporere",
+ trkWorkingSummary			: "Virker: %1 av %2 sporere",
  logAutoSwitch			: "Bytt automatisk til Logg-fane",
  showStateLabelSize		: "Vis størrelse på tilstand",
  showLabelSize			: "Vis størrelse på etikett",

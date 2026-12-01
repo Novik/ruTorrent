@@ -278,6 +278,8 @@ var theUILang =
  trkWorking			: "Çalışıyor",
  trkNotAnnounced			: "Henüz bağlantı kurulmadı",
  trkFailedSummary			: "%2 izleyiciden %1 tanesinde hata var",
+ trkWarningSummary			: "%2 izleyiciden %1 tanesinde uyarı var",
+ trkWorkingSummary			: "%2 izleyiciden %1 tanesi çalışıyor",
  logAutoSwitch			: "Otomatik olarak 'Günlük' sekmesine geç",
  showStateLabelSize		: "Durum boyutunu göster",
  showLabelSize			: "Etiket boyutunu göster",

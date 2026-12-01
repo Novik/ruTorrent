@@ -2383,7 +2383,7 @@ var theWebUI = {
 	{
 		$(".det").text("");
 		this.trackerRequest = null;
-		$("#ts, #ts-label").removeAttr("title");
+		$("#tu, #tu-label, #ts, #ts-label").removeAttr("title");
 		this.getTable("fls").clearRows();
 		this.getTable("trk").clearRows();
 		this.getTable("prs").clearRows();
@@ -2409,19 +2409,39 @@ var theWebUI = {
 			const trackers = this.trackers[this.dID] ?? [];
 			$("#tu").text(trackers.length ? (trackers[0].name  + (trackers.length > 1 ? ` ${theUILang.of} ${d.tracker_size}` : '')) : `${d.tracker_size}`);
 	        	$("#hs").text(this.dID.substring(0,40));
-			$("#ts").html(getClickableTrackerStatus(d.msg));
-			const tooltip = $("#ts, #ts-label");
-			const failed = trackers.filter((trk) => trk.failed);
-			if (failed.length) {
-				const summary = theUILang.trkFailedSummary
-					.replace("%1", failed.length).replace("%2", trackers.length);
-				tooltip.attr("title", [summary, ...failed.map((trk) => trk.name + " — " + trk.status)].join("\n"));
-			}
+			if (d.msg)
+				$("#ts").html(getClickableTrackerStatus(d.msg));
 			else
-				tooltip.removeAttr("title");
+				$("#ts").text(this.trackerSummary(trackers));
+			const lines = trackers.map((trk) => trk.status ? trk.name + " — " + trk.status : trk.name);
+			$("#tu, #tu-label").attr("title", lines.join("\n") || null);
+			$("#ts, #ts-label").attr("title", [d.msg, ...lines].filter(Boolean).join("\n") || null);
 			$("#cmt").empty().append(linkifyToNodes(d.comment));
 			$("#dsk").text((d.free_diskspace=='0') ? '' : theConverter.bytes(d.free_diskspace,'details'));
 		}
+	},
+
+	// rTorrent clears d.message after every successful announce, so the
+	// General tab falls back to the announce states of the selected torrent's
+	// trackers. Disabled trackers and the DHT pseudo-tracker are not counted.
+	trackerSummary: function(trackers)
+	{
+		if (!trackers.some((trk) => trk.state))
+			return "";
+		const real = trackers.filter((trk) => theFormatter.trackerType(trk.type) !== "dht");
+		const counted = real.filter((trk) => trk.state !== "disabled");
+		if (!counted.length)
+			return real.length ? theUILang.Disabled : "";
+		for (const [state, text] of [
+			["error", theUILang.trkFailedSummary],
+			["warning", theUILang.trkWarningSummary],
+			["working", theUILang.trkWorkingSummary],
+		]) {
+			const count = counted.filter((trk) => trk.state === state).length;
+			if (count)
+				return text.replace("%1", count).replace("%2", counted.length);
+		}
+		return theUILang.trkNotAnnounced;
 	},
 
 //

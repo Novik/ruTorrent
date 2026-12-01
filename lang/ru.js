@@ -278,6 +278,8 @@ var theUILang =
  trkWorking			: "Работает",
  trkNotAnnounced			: "Не опрашивался",
  trkFailedSummary			: "Ошибка у %1 из %2 трекеров",
+ trkWarningSummary			: "Предупреждение у %1 из %2 трекеров",
+ trkWorkingSummary			: "Работает %1 из %2 трекеров",
  logAutoSwitch			: "Автопереключение на закладку 'Лог'",
  showStateLabelSize		: "Показывать размер файлов для состояния",
  showLabelSize			: "Показывать размер файлов для меток",
