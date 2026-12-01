@@ -77,5 +77,6 @@
  theUILang.Directories			= "Mappák";
  theUILang.Labels			= "Címkék";
  theUILang.rssPatternExample		= "Regular Expression Example";
+ theUILang.rssRequestTimedOut		= "Az RSS-kérés túllépte az időkorlátot.";
 
 thePlugins.get("rss").langLoaded();

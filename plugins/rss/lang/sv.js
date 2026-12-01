@@ -77,5 +77,6 @@
  theUILang.Directories			= "Mappar";
  theUILang.Labels			= "Etiketter";
  theUILang.rssPatternExample		= "Regular Expression Example";
+ theUILang.rssRequestTimedOut		= "Tidsgränsen för RSS-begäran har överskridits.";
 
 thePlugins.get("rss").langLoaded();

@@ -77,5 +77,6 @@
  theUILang.Directories			= "Directories";
  theUILang.Labels			= "Labels";
  theUILang.rssPatternExample		= "Regular Expression Example";
+ theUILang.rssRequestTimedOut		= "RSS-forespørgslen fik timeout.";
 
 thePlugins.get("rss").langLoaded();

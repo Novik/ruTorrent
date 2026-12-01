@@ -77,5 +77,6 @@
  theUILang.Directories			= "Директории";
  theUILang.Labels			= "Метки";
  theUILang.rssPatternExample		= "Regular Expression Example";
+ theUILang.rssRequestTimedOut		= "Время RSS-запроса истекло.";
 
 thePlugins.get("rss").langLoaded();

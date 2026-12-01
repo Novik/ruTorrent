@@ -77,5 +77,6 @@
  theUILang.Directories			= "文件夹";
  theUILang.Labels			= "标签";
  theUILang.rssPatternExample		= "Regular Expression Example";
+ theUILang.rssRequestTimedOut		= "RSS 请求超时。";
 
 thePlugins.get("rss").langLoaded();

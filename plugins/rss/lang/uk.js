@@ -77,5 +77,6 @@
  theUILang.Directories			= "Директорії";
  theUILang.Labels			= "Мітки";
  theUILang.rssPatternExample		= "Regular Expression Example";
+ theUILang.rssRequestTimedOut		= "Час очікування RSS-запиту вичерпано.";
 
 thePlugins.get("rss").langLoaded();

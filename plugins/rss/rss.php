@@ -1074,15 +1074,14 @@ class rRSSManager
     public function updateRSS($hash)
     {
         $filters = $this->loadFilters();
-        $rss = new rRSS();
         if (!is_array($hash)) {
             $hash = [ $hash ];
         }
         foreach ($hash as $item) {
-            $rss->hash = $item;
-            if ($this->rssList->isExist($rss)) {
+            if ($this->rssList->isExist($item)) {
                 $info = $this->rssList->lst[$item];
-                if ($this->cache->get($rss) && $info['enabled']) {
+                $rss = $this->stored($item, $info);
+                if ($rss && $info['enabled']) {
                     if ($this->tryFetch($rss)) {
                         $this->checkFilters($rss, $filters);
                         $this->saveHistory();
@@ -1102,9 +1101,8 @@ class rRSSManager
     {
         $filters = $this->loadFilters();
         foreach ($this->rssList->lst as $hash => $info) {
-            $rss = new rRSS();
-            $rss->hash = $hash;
-            if ($this->cache->get($rss) && $info['enabled']) {
+            $rss = $this->stored($hash, $info);
+            if ($rss && $info['enabled']) {
                 if ($this->tryFetch($rss)) {
                     $this->checkFilters($rss, $filters);
                 }
@@ -1129,12 +1127,11 @@ class rRSSManager
         $corrected = false;
         $ret = [ "errors" => $this->rssList->formatErrors(), "list" => [], "groups" => [] ];
         foreach ($this->rssList->lst as $hash => $info) {
+            // Only what is stored is listed: the scheduled update, Refresh, add
+            // and edit fetch. A feed with nothing stored yet has no items.
             $rss = new rRSS(array_key_exists('url', $info) ? $info['url'] : null);
             $rss->hash = $hash;
-            if (!$this->cache->get($rss) && !empty($rss->srcURL) && $rss->fetch($this->history)) {
-                $this->cache->set($rss);
-                $this->saveHistory();
-            }
+            $this->cache->get($rss);
             if (!empty($rss->srcURL)) {
                 $ret["list"][] = $rss->getContents($info['label'], $info['auto'], $info['enabled'], $this->history);
                 if (!array_key_exists('url', $info)) {
@@ -1400,6 +1397,15 @@ class rRSSManager
     {
         global $rss_debug_enabled;
         return($rss_debug_enabled === 'dry-run');
+    }
+    // The feed as stored. When nothing is stored for it yet, a new one at the
+    // address the list holds, so that fetching it stores it. False when there
+    // is neither.
+    private function stored($hash, $info)
+    {
+        $rss = new rRSS(array_key_exists('url', $info) ? $info['url'] : null);
+        $rss->hash = $hash;
+        return(($this->cache->get($rss) || !empty($rss->srcURL)) ? $rss : false);
     }
     private function tryFetch($rss)
     {

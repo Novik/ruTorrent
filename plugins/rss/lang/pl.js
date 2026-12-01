@@ -77,5 +77,6 @@
  theUILang.Directories			= "Katalogi";
  theUILang.Labels			= "Etykiety";
  theUILang.rssPatternExample		= "Przykład wyrażenia regularnego";
+ theUILang.rssRequestTimedOut		= "Przekroczono czas oczekiwania na żądanie RSS.";
 
 thePlugins.get("rss").langLoaded();
