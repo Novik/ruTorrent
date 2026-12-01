@@ -279,6 +279,8 @@ var theUILang =
  trkWorking			: "Działa",
  trkNotAnnounced			: "Brak prób połączenia",
  trkFailedSummary			: "Błąd w %1 z %2 trackerów",
+ trkWarningSummary			: "Ostrzeżenie w %1 z %2 trackerów",
+ trkWorkingSummary			: "Działa %1 z %2 trackerów",
  logAutoSwitch			: "Automatycznie przechodź do zakładki 'Dziennik'",
  showStateLabelSize		: "Pokaż rozmiar etykiety w panelu Stan",
  showLabelSize			: "Pokaż rozmiar etykiety w panelu Etykiety",

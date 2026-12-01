@@ -276,6 +276,8 @@ var theUILang =
  trkWorking			: "Fungerar",
  trkNotAnnounced			: "Inte kontaktad än",
  trkFailedSummary			: "Fel hos %1 av %2 spårare",
+ trkWarningSummary			: "Varning hos %1 av %2 spårare",
+ trkWorkingSummary			: "Fungerar: %1 av %2 spårare",
  logAutoSwitch			: "Byt automatiskt till 'Logg'flik",
  showStateLabelSize		: "Show label size in State panel",
  showLabelSize			: "Show label size in Labels panel",

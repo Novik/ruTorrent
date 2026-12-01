@@ -278,6 +278,8 @@ var theUILang =
  trkWorking			: "Fonctionne",
  trkNotAnnounced			: "Pas encore contacté",
  trkFailedSummary			: "Échec de %1 traqueur(s) sur %2",
+ trkWarningSummary			: "Avertissement pour %1 traqueur(s) sur %2",
+ trkWorkingSummary			: "En fonctionnement : %1 traqueur(s) sur %2",
  logAutoSwitch			: "Montrer automatiquement l’onglet 'Journal'",
  showStateLabelSize		: "Afficher la taille dans 'État'",
  showLabelSize			: "Afficher la taille dans 'Étiquettes' et 'Trackers'",

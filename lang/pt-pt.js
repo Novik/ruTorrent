@@ -278,6 +278,8 @@ var theUILang =
  trkWorking			: "A funcionar",
  trkNotAnnounced			: "Ainda não contactado",
  trkFailedSummary			: "Falha em %1 de %2 trackers",
+ trkWarningSummary			: "Aviso em %1 de %2 trackers",
+ trkWorkingSummary			: "A funcionar: %1 de %2 trackers",
  logAutoSwitch			: "Mudar automaticamente para a aba 'Registros'",
  showStateLabelSize		: "Mostrar tamanho dos estados",
  showLabelSize			: "Mostrar tamanho dos rótulos",

@@ -163,7 +163,8 @@ test.each([
     const status = theWebUI.trackers[HASH][0].status;
     const tooltip = $("#ts-label").attr("title");
     expect(status).toMatch(/^Error: /);
-    expect(tooltip).toContain("1 of 1 trackers failed");
+    expect(tooltip).toBe("http://tracker.example.invalid/announce — " + status);
+    expect($("#ts").text()).toBe("1 of 1 trackers failed");
 
     bulkReply.resolve(parse(bulk), "success", xhr);
     expect(theWebUI.trackers[HASH][0].status).toBe(status);

@@ -312,6 +312,8 @@ var theUILang = {
   trkWorking: "Verkar",
   trkNotAnnounced: "Ikkje kontakta enno",
   trkFailedSummary: "Feil hos %1 av %2 sporarar",
+  trkWarningSummary: "Åtvaring hos %1 av %2 sporarar",
+  trkWorkingSummary: "Verkar: %1 av %2 sporarar",
   logAutoSwitch: "Byt automatisk til Logg-fana",
   showStateLabelSize: "Vis storleik på tilstand",
   showLabelSize: "Vis etikettstorleik i etikettpanelet",

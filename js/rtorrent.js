@@ -1260,16 +1260,22 @@ rTorrentStub.prototype.gettrackersResponse = function(values)
 			const error = status["t.error_message"];
 			const warning = status["t.warning_message"];
 
-			if (iv(trk.enabled) === 0)
+			if (iv(trk.enabled) === 0) {
+				trk.state = "disabled";
 				trk.status = theUILang.Disabled;
-			else if (!iv(status["t.success_counter"]) && !iv(status["t.failed_counter"]))
+			}
+			else if (!iv(status["t.success_counter"]) && !iv(status["t.failed_counter"])) {
+				trk.state = "unannounced";
 				trk.status = theUILang.trkNotAnnounced;
+			}
 			else if (iv(status["t.failed_time_last"]) > iv(status["t.success_time_last"])) {
-				trk.failed = true;
+				trk.state = "error";
 				trk.status = error ? theUILang.Error + ": " + error : theUILang.Error;
 			}
-			else
+			else {
+				trk.state = warning ? "warning" : "working";
 				trk.status = warning ? theUILang.trkWarning + ": " + warning : theUILang.trkWorking;
+			}
 		}
 		else if (!commands?.length)
 			// Clears what a status column shows once the getters are dropped.
