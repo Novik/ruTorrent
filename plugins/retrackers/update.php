@@ -44,6 +44,7 @@ function deleteTrackers(&$lst, $todelete)
 
 $processed = false;
 $directoryRefused = false;
+$reloadFailure = null;
 $trks = rRetrackers::load();
 if (count($argv) > 1) {
     $hash = $argv[1];
@@ -111,21 +112,19 @@ if (count($argv) > 1) {
                         if (isset($torrent->{'rtorrent'})) {
                             unset($torrent->{'rtorrent'});
                         }
-                        // Asked before the erase, not after: sendTorrent()
-                        // refuses an addition list whole, and by then the
-                        // download it would have reloaded is gone.
                         $reloadAddition = [getCmd("d.set_custom3") . "=1"];
                         $directory = rXMLRPCRequest::unescapeValue($req->val[4]);
-                        if (!rTorrent::acceptsReloadDirectory($directory, false)) {
-                            $directoryRefused = true;
-                            $eReq = null;
-                        } else {
-                            $eReq = rTorrent::areValidAdditions($reloadAddition)
-                                ? new rXMLRPCRequest(new rXMLRPCCommand("d.erase", $hash)) : null;
-                        }
-                        if ($eReq && $eReq->success()) {
-                            $label = rawurldecode(rXMLRPCRequest::unescapeValue($req->val[3]));
-                            rTorrent::sendTorrent(
+                        $label = rawurldecode(rXMLRPCRequest::unescapeValue($req->val[3]));
+                        $reload = function ($reloadAddition) use ($hash, $torrent, $isStart, $directory, $label, &$processed) {
+                            // Asked before the erase, not after: sendTorrent()
+                            // refuses an addition list whole, and by then the
+                            // download it would have reloaded is gone.
+                            if (!rTorrent::areValidAdditions($reloadAddition)
+                                || !(new rXMLRPCRequest(new rXMLRPCCommand("d.erase", $hash)))->success()) {
+                                return(false);
+                            }
+                            $processed = true;
+                            return(rTorrent::sendTorrent(
                                 $torrent,
                                 $isStart,
                                 false,
@@ -135,8 +134,36 @@ if (count($argv) > 1) {
                                 false,
                                 false,
                                 $reloadAddition,
-                            );
-                            $processed = true;
+                            ));
+                        };
+                        if (!rTorrent::acceptsReloadDirectory($directory, false)) {
+                            $directoryRefused = true;
+                        } elseif (!$trks->suppressionUsed()) {
+                            $reload($reloadAddition);
+                        } else {
+                            // The suppression setting must see either this
+                            // download or its replacement, with the tracker
+                            // flags and the ownership it set.
+                            $reloaded = RetrackersSuppression::whileReloading(function () use ($hash, $torrent, $reload, $reloadAddition) {
+                                $transfer = RetrackersSuppression::carryForReload($hash, $torrent, User::getUser());
+                                if ($transfer === false) {
+                                    return(false);
+                                }
+                                if ($transfer !== '') {
+                                    $reloadAddition[] = rTorrent::additionCommand(
+                                        'd.set_custom',
+                                        RetrackersSuppression::marker(User::getUser()),
+                                        $transfer,
+                                    );
+                                }
+                                $loaded = $reload($reloadAddition);
+                                return(($loaded !== false) && RetrackersSuppression::awaitReload($loaded));
+                            }, $lockFailure);
+                            if (!$reloaded) {
+                                $reloadFailure = $processed
+                                    ? 'reload-unconfirmed: ' . $hash . '; the download was erased and its replacement was not seen'
+                                    : 'reload-refused: ' . $hash . '; trackers not updated' . ($lockFailure ? '; ' . $lockFailure : '');
+                            }
                         }
                     }
                 }
@@ -150,6 +177,9 @@ if (count($argv) > 1) {
         }
         if ($directoryRefused) {
             FileUtil::toLog('retrackers: directory-not-reusable: ' . $hash . '; trackers not updated');
+        }
+        if ($reloadFailure !== null) {
+            FileUtil::toLog('retrackers: ' . $reloadFailure);
         }
     }
 }

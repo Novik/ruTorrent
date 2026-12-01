@@ -3,6 +3,8 @@ plugin.loadLang();
 
 if(plugin.canChangeOptions())
 {
+	const patternFields = {todelete: '#dretrackers', tosuppress: '#sretrackers'};
+	const readPatterns = (selector) => $(selector).val().split("\n").map(s => s.trim()).filter(Boolean);
 	plugin.addAndShowSettings = theWebUI.addAndShowSettings;
 	theWebUI.addAndShowSettings = function(arg)
 	{
@@ -10,6 +12,7 @@ if(plugin.canChangeOptions())
 	        {
 			$('#dont_private').prop("checked",(theWebUI.retrackers.dontAddPrivate==1));
 			$('#add_begin').prop("checked",(theWebUI.retrackers.addToBegin==1));
+			$('#suppress_trackers').prop("checked",theWebUI.retrackers.suppress==1);
 			var s = '';
 			for(var i=0; i<theWebUI.retrackers.list.length; i++)
 			{
@@ -23,13 +26,8 @@ if(plugin.canChangeOptions())
 				}
 			}
 			$('#eretrackers').val(s);
-			s = '';
-			for(i=0; i<theWebUI.retrackers.todelete.length; i++)
-			{
-				s+=theWebUI.retrackers.todelete[i];
-				s+='\r\n';
-			}
-			$('#dretrackers').val(s);
+			for(const key in patternFields)
+				$(patternFields[key]).val((theWebUI.retrackers[key] || []).join("\n"));
 		}
 		plugin.addAndShowSettings.call(theWebUI,arg);
 	}
@@ -37,7 +35,8 @@ if(plugin.canChangeOptions())
 	theWebUI.retrackersWasChanged = function()
 	{
 		if(($$('dont_private').checked!=(theWebUI.retrackers.dontAddPrivate==1)) ||
-			($$('add_begin').checked!=(theWebUI.retrackers.addToBegin==1)))
+			($$('add_begin').checked!=(theWebUI.retrackers.addToBegin==1)) ||
+			($$('suppress_trackers').checked!=(theWebUI.retrackers.suppress==1)))
 			return(true);
 		var arr = $('#eretrackers').val().split("\n");
 		var curGroup = new Array();
@@ -66,19 +65,13 @@ if(plugin.canChangeOptions())
 				if(groups[i][j]!=theWebUI.retrackers.list[i][j])
 					return(true);
 		}
-		arr = $('#dretrackers').val().split("\n");
-		var todelete = [];
-		for(i=0; i<arr.length; i++)
+		for(const key in patternFields)
 		{
-			s = arr[i].trim();
-			if(s.length)
-				todelete.push(s);
-		}
-		if(todelete.length!=theWebUI.retrackers.todelete.length)
-			return(true);
-		for(i=0; i<theWebUI.retrackers.todelete.length; i++)
-			if(theWebUI.retrackers.todelete[i]!=todelete[i])
+			const previous = theWebUI.retrackers[key] || [];
+			const patterns = readPatterns(patternFields[key]);
+			if(patterns.length!==previous.length || patterns.some((pattern, i) => pattern!==previous[i]))
 				return(true);
+		}
 		return(false);
 	}
 
@@ -93,7 +86,8 @@ if(plugin.canChangeOptions())
 	rTorrentStub.prototype.setretrackers = function()
 	{
 		this.content = 'dont_private='+($$('dont_private').checked ? '1' : '0') +
-			'&add_begin='+($$('add_begin').checked ? '1' : '0');
+			'&add_begin='+($$('add_begin').checked ? '1' : '0') +
+			'&suppress='+($$('suppress_trackers').checked ? '1' : '0');
 		var arr = $('#eretrackers').val().split("\n");
 		for(var i = 0; i<arr.length; i++)
 		{
@@ -101,13 +95,9 @@ if(plugin.canChangeOptions())
 			if(s.toLowerCase()!='dht://')
 				this.content = 	this.content+"&tracker="+encodeURIComponent(s);
 		}
-		arr = $('#dretrackers').val().split("\n");
-		for(i = 0; i<arr.length; i++)
-		{
-			s = arr[i].trim();
-			if(s.length)
-				this.content = 	this.content+"&todelete="+encodeURIComponent(s);
-		}
+		for(const key in patternFields)
+			for(const pattern of readPatterns(patternFields[key]))
+				this.content += "&"+key+"="+encodeURIComponent(pattern);
 		this.contentType = "application/x-www-form-urlencoded";
 		this.mountPoint = "plugins/retrackers/action.php";
 		this.dataType = "script";
@@ -141,6 +131,19 @@ plugin.onLangLoaded = function() {
 							),
 							$("<div>").addClass("col-12").append(
 								$("<textarea>").attr({id:"dretrackers"}).addClass("retrackers"),
+							),
+							$("<div>").addClass("col-12").append(
+								$("<input>").attr({type:"checkbox", id:"suppress_trackers"}),
+								$("<label>").attr({for:"suppress_trackers"}).text(theUILang.retrackersSuppress),
+							),
+							$("<div>").addClass("col-12").append(
+								$("<small>").text(theUILang.retrackersSuppressRestart),
+							),
+							$("<div>").addClass("col-12").append(
+								$("<label>").attr({for:"sretrackers"}).text(theUILang.retrackersSuppressPatterns),
+							),
+							$("<div>").addClass("col-12").append(
+								$("<textarea>").attr({id:"sretrackers"}).addClass("retrackers"),
 							),
 						),
 					),

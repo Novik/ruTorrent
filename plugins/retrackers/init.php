@@ -11,6 +11,7 @@ if ($req->run() && !$req->fault) {
     $theSettings->registerPlugin($plugin["name"], $pInfo["perms"]);
     $trks = rRetrackers::load();
     $jResult .= $trks->get();
+    $jResult .= RetrackersSuppression::notice(RetrackersSuppression::refresh());
 } else {
     $jResult .= "plugin.disable(); noty('retrackers: '+theUILang.pluginCantStart,'error');";
 }

@@ -2,6 +2,6 @@
 
 require_once('retrackers.php');
 
-$trks = new rRetrackers();
-$trks->set();
-CachedEcho::send($trks->get(), "application/javascript");
+$failure = RetrackersSuppression::save();
+// What the profile holds, which a refused form left as it was.
+CachedEcho::send(rRetrackers::load()->get() . RetrackersSuppression::notice($failure), "application/javascript");

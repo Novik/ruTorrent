@@ -6,6 +6,7 @@ require_once(__DIR__ . '/../../php/FakeRtorrentDaemon.php');
 require_once(__DIR__ . '/../../php/RtorrentProbeFixture.php');
 require_once(__DIR__ . '/../../php/TestTree.php');
 require_once(__DIR__ . '/../../../php/Torrent.php');
+require_once(__DIR__ . '/../../../plugins/retrackers/suppression.php');
 
 /**
  * plugins/retrackers/update.php reads the torrent it adds trackers to from
@@ -157,6 +158,233 @@ class RetrackersUpdateReloadTest extends TestCase
         $this->assertTrue(in_array('d.start', $calls, true), 'restart precedes failed logging');
     }
 
+    public function testASettingNeverSwitchedOnReloadsWithoutTheSuppressionLock()
+    {
+        mkdir($this->base . '/profile/settings/retrackers-suppression.lock');
+        try {
+            $this->addTrackers('', 'session/');
+            $this->assertTrue(
+                $this->reloaded([['http://one.test/announce'], ['http://added.test/announce']]),
+                'the reload is as before: ' . implode(', ', $this->daemon->calls()),
+            );
+            $this->assertTrue(!is_file($this->base . '/app.log'), 'and nothing is logged');
+        } finally {
+            rmdir($this->base . '/profile/settings/retrackers-suppression.lock');
+        }
+    }
+
+    public function testBusySettingsLeaveTheSourceInPlace()
+    {
+        $path = $this->base . '/profile/settings/retrackers-suppression.lock';
+        touch($path);
+        $lock = fopen($path, 'r');
+        $this->assertTrue(flock($lock, LOCK_EX));
+        try {
+            $started = microtime(true);
+            $cpu = $this->childrenCpu();
+            $printed = $this->addTrackers('tied.torrent', '', 0, '', false, ['suppress' => 0, 'lockWait' => 2]);
+            $this->assertTrue(microtime(true) - $started >= 2, 'the worker waits RETRACKERS_RELOAD_LOCK_WAIT seconds for the lock');
+            $this->assertTrue($this->childrenCpu() - $cpu < 0.5, 'asleep between its tries');
+            $this->assertTrue($printed === '', 'the wait can be set before the plugin is loaded: ' . $printed);
+        } finally {
+            fclose($lock);
+            unlink($path);
+        }
+        $calls = $this->daemon->calls();
+        $this->assertTrue(!in_array('d.erase', $calls, true), 'a busy suppression lock refuses before erase');
+        $this->assertTrue(in_array('d.start', $calls, true), 'a running source resumes after the refusal');
+        $this->assertTrue(strpos($this->log(), 'retrackers: reload-refused: ' . self::HASH . '; trackers not updated; '
+            . 'suppression-lock-busy: ' . $path) !== false, 'the refusal names the lock');
+    }
+
+    public function testAWorkerWaitsForAPassThatHoldsTheLockLonger()
+    {
+        // A save or a page load holds the lock for a few seconds here; the
+        // worker's own wait is the default.
+        $path = $this->base . '/profile/settings/retrackers-suppression.lock';
+        $holder = proc_open(
+            [PHP_BINARY, '-r', '$lock = fopen($argv[1], "c"); flock($lock, LOCK_EX); echo "held\n"; usleep(2500000);', $path],
+            [1 => ['pipe', 'w']],
+            $pipes,
+        );
+        try {
+            $this->assertTrue(fgets($pipes[1]) === "held\n", 'the holder took the lock');
+            $started = microtime(true);
+            $this->addTrackers('', 'session/', 0, '', false, ['suppress' => 1, 'carry' => ['', '1http://one.test/announce']]);
+            $this->assertTrue(microtime(true) - $started >= 2, 'the worker waited for the lock');
+        } finally {
+            fclose($pipes[1]);
+            proc_close($holder);
+            unlink($path);
+        }
+        $this->assertTrue($this->reloaded([['http://one.test/announce'], ['http://added.test/announce']]), implode(', ', $this->daemon->calls()));
+        $this->assertTrue(!is_file($this->base . '/app.log'), 'and nothing is logged');
+    }
+
+    public function testWorkersShareTheLock()
+    {
+        $path = $this->base . '/profile/settings/retrackers-suppression.lock';
+        touch($path);
+        $lock = fopen($path, 'r');
+        $this->assertTrue(flock($lock, LOCK_SH));
+        try {
+            $this->addTrackers('', 'session/', 0, '', false, ['suppress' => 1, 'carry' => ['', '1http://one.test/announce'], 'lockWait' => 1]);
+        } finally {
+            fclose($lock);
+            unlink($path);
+        }
+        $this->assertTrue($this->reloaded([['http://one.test/announce'], ['http://added.test/announce']]), implode(', ', $this->daemon->calls()));
+        $this->assertTrue(!is_file($this->base . '/app.log'), 'another worker does not keep it waiting');
+    }
+
+    public function testARefusedReloadRestartsBeforeItLogs()
+    {
+        $path = $this->base . '/profile/settings/retrackers-suppression.lock';
+        mkdir($path);
+        try {
+            $printed = $this->addTrackers('tied.torrent', '', 0, '', true, ['suppress' => 0]);
+        } finally {
+            rmdir($path);
+        }
+        $this->assertTrue(strpos($printed, 'log failure') !== false, 'opening the log throws');
+        $calls = $this->daemon->calls();
+        $this->assertTrue(!in_array('d.erase', $calls, true) && in_array('d.start', $calls, true), 'restart precedes failed logging');
+    }
+
+    public function testReloadCarriesLiveDisabledStateAndOwnership()
+    {
+        $url = 'http://one.test/announce';
+        $marker = RetrackersSuppression::marker('');
+        $this->addTrackers('', 'session/', 0, '', false, ['suppress' => 1, 'carry' => [$url . ' ', '0' . $url]]);
+        $this->assertTrue($this->reloaded([[$url], ['http://added.test/announce']]));
+        $this->assertTrue(in_array('t.multicall', $this->daemon->calls(), true), 'reads the live flags');
+        $this->assertTrue(in_array('d.hash', $this->daemon->calls(), true), 'waits for the load to become visible');
+        $torrent = $this->loaded();
+        $this->assertTrue($torrent->libtorrent_resume['trackers'][$url]['enabled'] === 0, 'the live flag is carried');
+        $this->assertTrue(
+            strpos($this->loadBody(), 'd.custom.set="' . $marker . '","' . $url . ' "') !== false,
+            'and so is the ownership',
+        );
+        $this->assertTrue(!is_file($this->base . '/app.log'), 'a confirmed reload logs nothing');
+    }
+
+    public function testAUrlWithABackslashAndAQuoteIsCarriedInItsOwnBytes()
+    {
+        $url = 'http://one.test/a\\b"c';
+        $marker = RetrackersSuppression::marker('');
+        $this->addTrackers('', 'session/', 0, '', false, ['suppress' => 1, 'carry' => [$url . ' ', '0' . $url], 'copyAnnounce' => $url]);
+        $this->assertTrue($this->reloaded([[$url], ['http://added.test/announce']]));
+        $this->assertTrue(($this->loaded()->libtorrent_resume['trackers'][$url]['enabled'] ?? null) === 0, 'the live flag is carried');
+        $this->assertTrue(
+            strpos($this->loadBody(), 'd.custom.set="' . $marker . '","http://one.test/a\\\\b\\"c "') !== false,
+            'and so is the ownership',
+        );
+    }
+
+    public function testOwnershipIsCarriedOnlyForEveryDisabledCopyOfAUrl()
+    {
+        $url = 'http://one.test/announce';
+        foreach ([
+            'enabled again by hand' => [$url . ' ', '1' . $url],
+            'disabled by hand' => ['', '0' . $url],
+            'one of two copies' => [$url . ' ', '0' . $url, '0' . $url],
+        ] as $case => $carry) {
+            $this->addTrackers('', 'session/', 0, '', false, ['suppress' => 1, 'carry' => $carry]);
+            $this->assertTrue($this->reloaded([[$url], ['http://added.test/announce']]), $case . ' reloads');
+            $this->assertTrue(strpos($this->loadBody(), 'retrackers-suppressed-') === false, $case . ': not owned');
+        }
+    }
+
+    public function testLiveEnabledStateWinsOverAnOldSuppressedSessionCopy()
+    {
+        $url = 'http://one.test/announce';
+        $this->addTrackers('', 'session/', 0, '', false, ['suppress' => 0, 'carry' => ['', '1' . $url], 'copyDisabled' => $url]);
+        $this->assertTrue($this->reloaded([[$url], ['http://added.test/announce']]));
+        $this->assertTrue($this->loaded()->libtorrent_resume['trackers'][$url]['enabled'] === 1);
+        $this->assertTrue(strpos($this->loadBody(), 'retrackers-suppressed-') === false, 'nothing is owned');
+    }
+
+    public function testOnlyTrackersTheReloadKeepsAreCarried()
+    {
+        $url = 'http://one.test/announce';
+        $gone = 'http://gone.test/announce';
+        $this->addTrackers('', 'session/', 0, '', false, ['suppress' => 1, 'carry' => [$gone . ' ', '0' . $gone, '1' . $url]]);
+        $this->assertTrue($this->reloaded([[$url], ['http://added.test/announce']]));
+        $this->assertTrue(array_keys($this->loaded()->libtorrent_resume['trackers']) === [$url], 'a tracker not in the torrent is not carried');
+        $this->assertTrue(strpos($this->loadBody(), 'retrackers-suppressed-') === false, 'nor is its ownership');
+    }
+
+    public function testAnAdditionTheDaemonCannotTakeIsRefusedBeforeErase()
+    {
+        $url = "http://one.test/a\0b";
+        $this->addTrackers('', 'session/', 0, '', false, ['suppress' => 1, 'carry' => [$url . ' ', '0' . $url], 'copyAnnounce' => $url]);
+        $calls = $this->daemon->calls();
+        $this->assertTrue(!in_array('d.erase', $calls, true), 'refused before erase: ' . implode(', ', $calls));
+        $this->assertTrue(strpos($this->log(), 'retrackers: reload-refused: ' . self::HASH . '; trackers not updated') !== false);
+    }
+
+    public function testAnUnusableResumeIsRefusedBeforeErase()
+    {
+        $url = 'http://one.test/announce';
+        foreach (['x', ['trackers' => 'x'], ['trackers' => [$url => 'x']]] as $resume) {
+            $printed = $this->addTrackers('', 'session/', 0, '', false, ['suppress' => 1, 'carry' => ['', '0' . $url], 'copyResume' => $resume]);
+            $calls = $this->daemon->calls();
+            $this->assertTrue(
+                !in_array('d.erase', $calls, true) && in_array('d.start', $calls, true),
+                'refused before erase: ' . implode(', ', $calls) . '; printed: ' . $printed,
+            );
+            $this->assertTrue(strpos($this->log(), 'retrackers: reload-refused: ' . self::HASH . '; trackers not updated') !== false);
+        }
+    }
+
+    public function testFlagsAreCarriedToTheUrlLibtorrentReads()
+    {
+        $url = 'http://one.test/announce';
+        $this->addTrackers('', 'session/', 0, '', false, ['suppress' => 1, 'carry' => ['', '0' . $url], 'copyAnnounce' => ' ' . $url . ' ']);
+        $this->assertTrue(($this->loaded()->libtorrent_resume['trackers'][$url]['enabled'] ?? null) === 0);
+    }
+
+    public function testTheReplacementIsAskedForAgainUntilItAppears()
+    {
+        $url = 'http://one.test/announce';
+        $this->addTrackers('', 'session/', 0, '', false, ['suppress' => 1, 'carry' => ['', '1' . $url], 'seen' => 'late']);
+        $this->assertTrue(count(array_keys($this->daemon->calls(), 'd.hash', true)) === 2, 'asked twice');
+        $this->assertTrue(!is_file($this->base . '/app.log'), 'a replacement seen late is confirmed');
+    }
+
+    public function testUncarriableStateIsRefusedBeforeErase()
+    {
+        $url = 'http://one.test/announce';
+        foreach ([['', '1' . $url, '0' . $url], ['not-a-marker', '1' . $url], ['', 'x' . $url]] as $carry) {
+            $this->addTrackers('tied.torrent', 'session/', 0, '', false, ['suppress' => 1, 'carry' => $carry]);
+            $calls = $this->daemon->calls();
+            $this->assertTrue(
+                !in_array('d.erase', $calls, true) && in_array('d.start', $calls, true),
+                'refused before erase: ' . implode(', ', $calls),
+            );
+            $this->assertTrue(strpos($this->log(), 'retrackers: reload-refused: ' . self::HASH . '; trackers not updated') !== false);
+        }
+    }
+
+    public function testAReplacementNotSeenIsLoggedAfterTheErase()
+    {
+        $url = 'http://one.test/announce';
+        $this->addTrackers('', 'session/', 0, '', false, ['suppress' => 1, 'carry' => ['', '1' . $url], 'seen' => false]);
+        $this->assertTrue($this->reloaded([[$url], ['http://added.test/announce']]));
+        $this->assertTrue(!in_array('d.start', $this->daemon->calls(), true), 'the erased hash is not started');
+        $log = $this->log();
+        $this->assertTrue(strpos($log, 'retrackers: reload-unconfirmed: ' . self::HASH
+            . '; the download was erased and its replacement was not seen') !== false, $log);
+        $this->assertTrue(strpos($log, 'reload-refused') === false);
+    }
+
+    /** The CPU seconds of the child processes waited for so far. */
+    private function childrenCpu()
+    {
+        $usage = getrusage(1);
+        return $usage['ru_utime.tv_sec'] + $usage['ru_utime.tv_usec'] / 1e6 + $usage['ru_stime.tv_sec'] + $usage['ru_stime.tv_usec'] / 1e6;
+    }
+
     private function repoRoot()
     {
         return realpath(__DIR__ . '/../../..');
@@ -173,7 +401,7 @@ class RetrackersUpdateReloadTest extends TestCase
      * $session there, with a copy that has one; '' leaves either out. The
      * reloaded bytes tell which of the two was read.
      */
-    private function addTrackers($tied, $session = '', $sessionLate = 0.0, $directory = '', $throwLog = false)
+    private function addTrackers($tied, $session = '', $sessionLate = 0.0, $directory = '', $throwLog = false, array $suppression = [])
     {
         $root = $this->repoRoot();
         @unlink($this->base . '/app.log');
@@ -192,7 +420,17 @@ class RetrackersUpdateReloadTest extends TestCase
                 exec('(sleep ' . $sessionLate . '; mv ' . escapeshellarg($this->base . '/late.torrent') . ' '
                     . escapeshellarg($copy) . ') >/dev/null 2>&1 &');
             } elseif ($sessionLate == 0) {
-                file_put_contents($copy, $this->announceOnlyTorrent());
+                $source = new Torrent($this->announceOnlyTorrent());
+                if (isset($suppression['copyAnnounce'])) {
+                    $source->announce($suppression['copyAnnounce']);
+                }
+                if (isset($suppression['copyResume'])) {
+                    $source->libtorrent_resume = $suppression['copyResume'];
+                }
+                if (isset($suppression['copyDisabled'])) {
+                    $source->libtorrent_resume['trackers'][$suppression['copyDisabled']]['enabled'] = 0;
+                }
+                file_put_contents($copy, (string) $source);
             }
         }
         if ($tiedPath !== '') {
@@ -202,15 +440,27 @@ class RetrackersUpdateReloadTest extends TestCase
         // This script is driven against a profile of its own, so leave one
         // there rather than have it probe and spend the replies below.
         RtorrentProbeFixture::warmSettingsCache($this->base . '/profile');
-        $this->daemon = new FakeRtorrentDaemon([
-            [$sessionPath, '1', $tiedPath, '', $directory, 0, 'name'],
-            [0],
-            [0],
-            [0],
-        ], $this->base . '/calls.log');
+        $replies = [[$sessionPath, '1', $tiedPath, '', $directory, 0, 'name']];
+        if (isset($suppression['suppress'])) {
+            // The live marker and flags, then d.erase, the load and the check
+            // that the replacement is there.
+            $read = new Torrent($sessionPath !== '' ? $this->announceOnlyTorrent() : $this->trackerlessTorrent());
+            $replies[] = $suppression['carry'] ?? [''];
+            $replies[] = [0];
+            $replies[] = [0];
+            if (($suppression['seen'] ?? true) === 'late') {
+                $replies[] = [''];
+            }
+            $replies[] = [($suppression['seen'] ?? true) ? $read->hash_info() : ''];
+        }
+        $replies[] = [0];
+        $replies[] = [0];
+        $replies[] = [0];
+        $this->daemon = new FakeRtorrentDaemon($replies, $this->base . '/calls.log');
 
         $driver = $this->base . '/drive-update.php';
         file_put_contents($driver, "<?php\n"
+            . (isset($suppression['lockWait']) ? 'define(\'RETRACKERS_RELOAD_LOCK_WAIT\', ' . $suppression['lockWait'] . ");\n" : '')
             . '$_ENV[\'RU_TOP_DIR\'] = \'/tmp/\';' . "\n"
             . '$_ENV[\'RU_PROFILE_PATH\'] = ' . var_export($this->base . '/profile', true) . ";\n"
             . '$_ENV[\'RU_LOG_FILE\'] = ' . var_export($this->base . '/app.log', true) . ";\n"
@@ -223,6 +473,7 @@ class RetrackersUpdateReloadTest extends TestCase
             . 'require_once(' . var_export($root . '/plugins/retrackers/retrackers.php', true) . ");\n"
             . '$trackers = new rRetrackers();' . "\n"
             . '$trackers->list = [["http://added.test/announce"]];' . "\n"
+            . (isset($suppression['suppress']) ? '$trackers->suppress = ' . $suppression['suppress'] . ";\n" : '')
             . '$trackers->store();' . "\n"
             . ($throwLog ? 'class ThrowLog { public $context; public function stream_open($p, $m, $o, &$x) { throw new Exception("log failure"); } } stream_wrapper_register("throwlog", "ThrowLog"); $log_file = "throwlog://log";' . "\n" : '')
             . ($throwLog ? 'try { ' : '')
@@ -233,6 +484,28 @@ class RetrackersUpdateReloadTest extends TestCase
         exec(escapeshellarg(PHP_BINARY) . ' '
             . escapeshellarg($driver) . ' ' . escapeshellarg(self::HASH) . ' 2>&1', $output);
         return implode("\n", $output);
+    }
+
+    /** The torrent the run loaded. */
+    private function loaded()
+    {
+        preg_match('~<base64>([^<]+)</base64>~', $this->loadBody(), $match);
+        return new Torrent(base64_decode($match[1] ?? ''));
+    }
+
+    private function loadBody()
+    {
+        foreach ($this->daemon->bodies() as $body) {
+            if (strpos($body, '<base64>') !== false) {
+                return $body;
+            }
+        }
+        return '';
+    }
+
+    private function log()
+    {
+        return (string) @file_get_contents($this->base . '/app.log');
     }
 
     /**
