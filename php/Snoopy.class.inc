@@ -345,13 +345,34 @@ class Snoopy
         return(array_values(array_unique($addresses)));
     }
 
+    // FILTER_FLAG_NO_PRIV_RANGE and FILTER_FLAG_NO_RES_RANGE cover different
+    // ranges on different PHP versions (7.4 and 8.1 call ::ffff:127.0.0.1
+    // public, none of them refuses multicast), so the ranges are listed here.
     public static function isPublicAddress($address)
     {
-        if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+        $address = trim((string) $address, "[]");
+        if (filter_var($address, FILTER_VALIDATE_IP) === false) {
             return(false);
         }
-        // Ranges filter_var accepts but that are not reachable on the public internet
-        foreach (["100.64.0.0/10","192.0.0.0/24","192.88.99.0/24","198.18.0.0/15"] as $cidr) {
+        if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) {
+            // An IPv4-mapped or NAT64 address goes to the IPv4 one it carries.
+            foreach (["::ffff:0:0/96", "64:ff9b::/96"] as $cidr) {
+                if (self::addressInCIDR($address, $cidr)) {
+                    return(self::isPublicAddress(inet_ntop(substr(inet_pton($address), 12))));
+                }
+            }
+            // Global unicast only: this leaves out loopback, unspecified,
+            // unique local, link-local, site-local, multicast and discard.
+            if (!self::addressInCIDR($address, "2000::/3")) {
+                return(false);
+            }
+            $ranges = ["2001::/23", "2001:db8::/32", "2002::/16", "3fff::/20"];
+        } else {
+            $ranges = ["0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
+                "172.16.0.0/12", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "192.168.0.0/16",
+                "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/4", "240.0.0.0/4"];
+        }
+        foreach ($ranges as $cidr) {
             if (self::addressInCIDR($address, $cidr)) {
                 return(false);
             }
@@ -1031,14 +1052,19 @@ class Snoopy
 
     protected static function addressInCIDR($address, $cidr)
     {
-        $ip = ip2long($address);
         list($network, $bits) = explode("/", $cidr);
-        $network = ip2long($network);
-        if ($ip === false || $network === false) {
+        $ip = @inet_pton(trim((string) $address, "[]"));
+        $network = @inet_pton($network);
+        if ($ip === false || $network === false || strlen($ip) !== strlen($network)) {
             return(false);
         }
-        $mask = -1 << (32 - intval($bits));
-        return(($ip & $mask) === ($network & $mask));
+        $bits = intval($bits);
+        $whole = intdiv($bits, 8);
+        if (substr($ip, 0, $whole) !== substr($network, 0, $whole)) {
+            return(false);
+        }
+        $mask = (0xff << (8 - $bits % 8)) & 0xff;
+        return(($bits % 8 === 0) || ((ord($ip[$whole]) & $mask) === (ord($network[$whole]) & $mask)));
     }
 
     // A refused request has to replace the whole response and not only its
