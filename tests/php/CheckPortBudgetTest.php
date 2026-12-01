@@ -144,6 +144,19 @@ PHP;
         );
     }
 
+    public function testIpv6RouteProbeAssumesARouteWithoutSockets()
+    {
+        $helpers = __DIR__ . '/../../plugins/check_port/deadline-snoopy.php';
+        $run = PhpProcess::run(array_merge(PhpProcess::sameIni(), [
+            '-d', 'disable_functions=stream_socket_client',
+            '-r', 'class Snoopy {} require $argv[1]; var_export(check_port_has_ipv6_route());', $helpers,
+        ]), ['timeout' => 10]);
+        $this->assertTrue(
+            [$run['code'], $run['out'], $run['err']] === [0, 'true', ''],
+            'a disabled stream_socket_client() assumes a route without a PHP diagnostic: ' . $run['out'] . $run['err'],
+        );
+    }
+
     public function testProvidersReceiveWholeSecondsThenTheDeadline()
     {
         foreach (['legacy' => ["legacy v4 timeout=2\n", "legacy v6 timeout=3\n"], 'legacy-v4-only' => ["legacy v4 timeout=3\n"]] as $case => $lines) {
@@ -388,6 +401,11 @@ class rTorrentSettings {
         return (object) ['port' => 1234, 'ip' => getenv('KNOWN_V6') ? '2001:db8::2' : '192.0.2.1'];
     }
 }
+function check_port_live_settings() {
+    $settings = rTorrentSettings::get();
+    return [$settings->port, $settings->ip];
+}
+function check_port_log($message) { error_log('check_port: ' . $message); }
 class Utility { public static function getExternal($name) { return true; } }
 class Snoopy {
     public $agent; public $proxy_host;
@@ -430,6 +448,7 @@ function legacy_provider($ip, $port, $timeout) {
 }
 $case = (string) getenv('CHECK_PORT_BUDGET_CASE');
 $checkPortTimeout = (int) (getenv('BUDGET') ?: 2);
+$checkPortCacheTTL = 0;
 $useWebsiteIPv4 = ['hung-v4' => 'hang', 'legacy' => 'legacy', 'legacy-v4-only' => 'legacy'][$case] ?? 'slow';
 $useWebsiteIPv6 = in_array($case, ['late-address', 'failover', 'legacy-v4-only'], true)
     ? false : ($case === 'legacy' ? 'legacy' : 'slow');

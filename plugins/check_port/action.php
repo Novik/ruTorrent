@@ -4,12 +4,14 @@ require_once(dirname(__FILE__) . "/../../php/settings.php");
 require_once(dirname(__FILE__) . "/deadline-snoopy.php");
 require_once(dirname(__FILE__) . "/parse.php");
 require_once(dirname(__FILE__) . "/providers.php");
+require_once(dirname(__FILE__) . "/result-cache.php");
 
 // Load the plugin's configuration settings from conf.php
 eval(FileUtil::getPluginConf('check_port'));
 
 // Default values for configuration, used if not set in conf.php
 $currentCheckPortTimeout = isset($checkPortTimeout) ? (int) $checkPortTimeout : 15;
+$currentCheckPortCacheTTL = (int) ($checkPortCacheTTL ?? 3600);
 $currentUseWebsiteIPv4 = isset($useWebsiteIPv4) ? $useWebsiteIPv4 : "yougetsignal";
 $currentUseWebsiteIPv6 = isset($useWebsiteIPv6) ? $useWebsiteIPv6 : "portchecker";
 
@@ -137,7 +139,7 @@ function check_port_request_timeout($deadline, $max_timeout)
 
 function check_port_deadline_result($ip_version, $ip)
 {
-    error_log("check_port: IPv{$ip_version} skipped: shared deadline exhausted");
+    check_port_log("IPv{$ip_version} skipped: shared deadline exhausted");
     if ($ip === null && $ip_version == '6' && !check_port_has_ipv6_route()) {
         return ["ip" => "-", "status" => -1];
     }
@@ -145,16 +147,64 @@ function check_port_deadline_result($ip_version, $ip)
 }
 
 // --- Main Execution ---
-$port = rTorrentSettings::get()->port;
-$ip_glob = rTorrentSettings::get()->ip;
+$newport = (int) ($_REQUEST['setport'] ?? 0);
+$setPort = $newport >= 1 && $newport <= 65535;
+if ($setPort) {
+    $sreq = new rXMLRPCRequest(new rXMLRPCCommand("network.listen.port.set", ["", $newport]));
+    if (!$sreq->success()) {
+        $reason = $sreq->transportFailure ?? 'RPC fault';
+        check_port_log("set port failed ($reason); reading current settings");
+    }
+}
 
-if (isset($_REQUEST['setport'])) {
-    $newport = (int) $_REQUEST['setport'];
-    if ($newport >= 1 && $newport <= 65535) {
-        $sreq = new rXMLRPCRequest(new rXMLRPCCommand("network.listen.port.set", ["", $newport]));
-        if ($sreq->success()) {
-            $port = $newport;
+// Read current settings even if the setter's reply was lost.
+$live = check_port_live_settings();
+$liveAvailable = $live !== null;
+$setPortUnknown = $setPort && !$liveAvailable;
+if ($liveAvailable) {
+    [$port, $ip_glob] = $live;
+} elseif ($setPortUnknown) {
+    $port = 0;
+    $ip_glob = '';
+} else {
+    $port = rTorrentSettings::get()->port;
+    $ip_glob = rTorrentSettings::get()->ip;
+}
+
+$cache = null;
+$generation = null;
+if ($currentCheckPortCacheTTL > 0) {
+    if (function_exists('hash')) {
+        $cacheName = 'check-port-' . hash('sha256', User::getLogin()) . '.dat';
+        try {
+            $cache = new rCache();
+            $cacheKey = check_port_cache_key(
+                $port,
+                $ip_glob,
+                [$currentUseWebsiteIPv4, $currentUseWebsiteIPv6],
+                [$currentFailoverProvidersIPv4, $currentFailoverProvidersIPv6],
+                $currentCheckPortTimeout,
+                [
+                    'ipv4' => $currentUseWebsiteIPv4 === false,
+                    'ipv6' => $currentUseWebsiteIPv6 === false || !check_port_has_ipv6_route(),
+                ],
+            );
+            [$cachedResponse, $generation] = check_port_cache_begin(
+                $cache,
+                $cacheName,
+                $cacheKey,
+                $currentCheckPortCacheTTL,
+                $liveAvailable && isset($_GET['init']) && !isset($_REQUEST['setport']),
+            );
+        } catch (Throwable $error) {
+            check_port_cache_unavailable($cacheName, 'could not initialize result cache (' . $error->getMessage() . ')');
+            $cachedResponse = null;
         }
+        if ($cachedResponse !== null) {
+            CachedEcho::send(JSON::safeEncode($cachedResponse), "application/json");
+        }
+    } else {
+        check_port_log('hash unavailable; checking without result cache');
     }
 }
 
@@ -162,6 +212,13 @@ $response = [
     "ipv4" => "-", "ipv4_port" => (int) $port, "ipv4_status" => -1,
     "ipv6" => "-", "ipv6_port" => (int) $port, "ipv6_status" => -1,
 ];
+
+if ($setPortUnknown) {
+    $response['ipv4_status'] = $currentUseWebsiteIPv4 !== false ? 0 : -1;
+    $response['ipv6_status'] = $currentUseWebsiteIPv6 !== false ? 0 : -1;
+    check_port_log('live settings unavailable after set port; port not checked');
+    CachedEcho::send(JSON::safeEncode($response), "application/json");
+}
 
 $deadline = check_port_now() + $currentCheckPortTimeout;
 // While IPv6 is still to be checked, no IPv4 request may wait more than half the timeout.
@@ -181,4 +238,7 @@ if ($currentUseWebsiteIPv6 !== false) {
     $response["ipv6_status"] = $ipv6_result["status"];
 }
 
+if ($generation !== null && $liveAvailable) {
+    check_port_cache_finish($cache, $cacheName, $cacheKey, $generation, $response);
+}
 CachedEcho::send(JSON::safeEncode($response), "application/json");
