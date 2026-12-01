@@ -121,17 +121,17 @@ class RemoveWithDataTest extends TestCase
     public function testFrozenPathsUsedForMultiFile()
     {
         $this->reset();
-        $this->frozen(true, ["/d/name", 1, "/d/name/a.bin", "/d/name/sub/b.bin"]);
+        $this->frozen(true, ["/d/name", 1, "name", "/d/name/a.bin", "/d/name/sub/b.bin"]);
         $this->eraseOk();
         erasedataRemoveWithData(["A"], "1");
-        $this->assertEquals(["/d/name/a.bin","/d/name/sub/b.bin","/d/name","1","1"], $this->listFor("A"), 'multi-file list from frozen paths');
+        $this->assertEquals(["name:name","/d/name/a.bin","/d/name/sub/b.bin","/d/name","1","1"], $this->listFor("A"), 'multi-file list from frozen paths');
         $this->assertEquals(["d.get_base_path","d.set_custom5"], rXMLRPCRequest::$requested, 'no fallback request when frozen paths exist');
     }
 
     public function testFrozenPathsUsedForSingleFile()
     {
         $this->reset();
-        $this->frozen(true, ["/d/movie.mkv", 0, "/d/movie.mkv"]);
+        $this->frozen(true, ["/d/movie.mkv", 0, "movie.mkv", "/d/movie.mkv"]);
         $this->eraseOk();
         erasedataRemoveWithData(["A"], "1");
         $this->assertEquals(["/d/movie.mkv","/d/movie.mkv","0","1"], $this->listFor("A"), 'single-file list from frozen paths');
@@ -142,19 +142,19 @@ class RemoveWithDataTest extends TestCase
     public function testFallsBackToStoredPathsForMultiFile()
     {
         $this->reset();
-        $this->frozen(true, ["", 1, "", ""]);
-        $this->stored(true, ["/d/name", 1, "a.bin", "sub/b.bin"]);
+        $this->frozen(true, ["", 1, "", "", ""]);
+        $this->stored(true, ["/d/name", 1, "name", "a.bin", "sub/b.bin"]);
         $this->eraseOk();
         erasedataRemoveWithData(["A"], "1");
-        $this->assertEquals(["/d/name/a.bin","/d/name/sub/b.bin","/d/name","1","1"], $this->listFor("A"), 'multi-file list rebuilt from d.directory + f.path');
+        $this->assertEquals(["name:name","/d/name/a.bin","/d/name/sub/b.bin","/d/name","1","1"], $this->listFor("A"), 'multi-file list rebuilt from d.directory + f.path');
         $this->assertEquals(["d.get_base_path","d.get_directory","d.set_custom5"], rXMLRPCRequest::$requested, 'fallback request issued');
     }
 
     public function testFallsBackToStoredPathsForSingleFile()
     {
         $this->reset();
-        $this->frozen(true, ["", 0, ""]);
-        $this->stored(true, ["/d", 0, "movie.mkv"]);
+        $this->frozen(true, ["", 0, "", ""]);
+        $this->stored(true, ["/d", 0, "movie.mkv", "movie.mkv"]);
         $this->eraseOk();
         erasedataRemoveWithData(["A"], "1");
         // d.base_path reports the file itself for a single-file torrent, while
@@ -165,21 +165,21 @@ class RemoveWithDataTest extends TestCase
     public function testFallbackNormalisesTrailingSlash()
     {
         $this->reset();
-        $this->frozen(true, ["", 1, ""]);
-        $this->stored(true, ["/d/name/", 1, "a.bin"]);
+        $this->frozen(true, ["", 1, "", ""]);
+        $this->stored(true, ["/d/name/", 1, "name", "a.bin"]);
         $this->eraseOk();
         erasedataRemoveWithData(["A"], "1");
-        $this->assertEquals(["/d/name/a.bin","/d/name","1","1"], $this->listFor("A"), 'no doubled separator from a trailing slash');
+        $this->assertEquals(["name:name","/d/name/a.bin","/d/name","1","1"], $this->listFor("A"), 'no doubled separator from a trailing slash');
     }
 
     public function testFallbackUsedWhenFrozenRequestFails()
     {
         $this->reset();
         $this->frozen(false, []);
-        $this->stored(true, ["/d/name", 1, "a.bin"]);
+        $this->stored(true, ["/d/name", 1, "name", "a.bin"]);
         $this->eraseOk();
         erasedataRemoveWithData(["A"], "1");
-        $this->assertEquals(["/d/name/a.bin","/d/name","1","1"], $this->listFor("A"), 'a failed frozen request also falls back');
+        $this->assertEquals(["name:name","/d/name/a.bin","/d/name","1","1"], $this->listFor("A"), 'a failed frozen request also falls back');
     }
 
     // -- the delete mode is recorded verbatim -------------------------------
@@ -187,7 +187,7 @@ class RemoveWithDataTest extends TestCase
     public function testForceDeleteFlagRecorded()
     {
         $this->reset();
-        $this->frozen(true, ["/d/name", 1, "/d/name/a.bin"]);
+        $this->frozen(true, ["/d/name", 1, "name", "/d/name/a.bin"]);
         $this->eraseOk();
         erasedataRemoveWithData(["A"], "2");
         $lines = $this->listFor("A");
@@ -199,8 +199,8 @@ class RemoveWithDataTest extends TestCase
     public function testTorrentNotErasedWhenNoPathsResolve()
     {
         $this->reset();
-        $this->frozen(true, ["", 1, "", ""]);
-        $this->stored(true, ["", 1, "", ""]);
+        $this->frozen(true, ["", 1, "", "", ""]);
+        $this->stored(true, ["", 1, "", "", ""]);
         $this->eraseOk();
         $result = erasedataRemoveWithData(["A"], "1");
         $this->assertTrue($this->listFor("A") === false, 'no list written when no path resolves');
@@ -214,8 +214,8 @@ class RemoveWithDataTest extends TestCase
         $this->reset();
         // The scripted RPC layer answers per command, so both hashes see the
         // same empty frozen reply; only the stored reply resolves.
-        $this->frozen(true, ["", 1, ""]);
-        $this->stored(true, ["/d/name", 1, "a.bin"]);
+        $this->frozen(true, ["", 1, "", ""]);
+        $this->stored(true, ["/d/name", 1, "name", "a.bin"]);
         $this->eraseOk();
         erasedataRemoveWithData(["A","B"], "1");
         $this->assertEquals(["A","B"], rXMLRPCRequest::$erased, 'every resolvable hash is erased');
@@ -227,7 +227,7 @@ class RemoveWithDataTest extends TestCase
         // One element ending in a line break, the elements after it spelling
         // out an absolute path: what rtorrent reports back for a crafted
         // torrent, and two entries once the collector reads it.
-        $this->frozen(true, ["/d/name", 1,
+        $this->frozen(true, ["/d/name", 1, "name",
             "/d/name/inject\n/etc/cron.d/victim", "/d/name/b.bin"]);
         $this->eraseOk();
         $result = erasedataRemoveWithData(["A"], "1");
@@ -248,7 +248,7 @@ class RemoveWithDataTest extends TestCase
     public function testCarriageReturnIsRefusedToo()
     {
         $this->reset();
-        $this->frozen(true, ["/d/name", 1, "/d/name/inject\r/etc/cron.d/victim"]);
+        $this->frozen(true, ["/d/name", 1, "name", "/d/name/inject\r/etc/cron.d/victim"]);
         $this->eraseOk();
         erasedataRemoveWithData(["A"], "1");
         $this->assertTrue(
@@ -262,7 +262,7 @@ class RemoveWithDataTest extends TestCase
         $this->reset();
         // The base path, the multi flag and the deletion mode are the last
         // three lines. A line break in the base moves all three.
-        $this->frozen(true, ["/d/na\nme", 1, "/d/na\nme/a.bin"]);
+        $this->frozen(true, ["/d/na\nme", 1, "na\nme", "/d/na\nme/a.bin"]);
         $this->eraseOk();
         erasedataRemoveWithData(["A"], "1");
         $this->assertTrue(
@@ -277,7 +277,7 @@ class RemoveWithDataTest extends TestCase
         // Refusing one download must not cost the rest of the batch: the
         // scripted layer answers the same reply for both hashes, so this
         // checks the refusal is per item rather than for the call.
-        $this->frozen(true, ["/d/name", 1, "/d/name/a.bin"]);
+        $this->frozen(true, ["/d/name", 1, "name", "/d/name/a.bin"]);
         $this->eraseOk();
         erasedataRemoveWithData(["A","B"], "1");
         $this->assertEquals(
@@ -291,7 +291,7 @@ class RemoveWithDataTest extends TestCase
     {
         $this->reset();
         $this->publishBlocked();
-        $this->frozen(true, ["/d/name", 1, "/d/name/a.bin"]);
+        $this->frozen(true, ["/d/name", 1, "name", "/d/name/a.bin"]);
         $this->eraseOk();
         $result = erasedataRemoveWithData(["A"], "1");
         $this->publishUnblocked();
@@ -314,14 +314,14 @@ class RemoveWithDataTest extends TestCase
         // into place is what fails. The other hash is unaffected.
         @mkdir($this->dir . '/erasedata', 0777, true);
         @mkdir($this->dir . '/erasedata/A.list2', 0777, true);
-        $this->frozen(true, ["/d/name", 1, "/d/name/a.bin"]);
+        $this->frozen(true, ["/d/name", 1, "name", "/d/name/a.bin"]);
         $this->eraseOk();
         $result = erasedataRemoveWithData(["A","B"], "1");
         @rmdir($this->dir . '/erasedata/A.list2');
 
         $this->assertEquals(["A","B"], rXMLRPCRequest::$erased, 'both downloads are erased');
         $this->assertEquals(
-            ["/d/name/a.bin","/d/name","1","1"],
+            ["name:name","/d/name/a.bin","/d/name","1","1"],
             $this->listFor("B"),
             'the list of the one that could be published is there',
         );
@@ -340,7 +340,7 @@ class RemoveWithDataTest extends TestCase
         $this->reset();
         @mkdir($this->dir . '/erasedata', 0777, true);
         @mkdir($this->dir . '/erasedata/A.list2', 0777, true);
-        $this->frozen(true, ["/d/name", 1, "/d/name/a.bin"]);
+        $this->frozen(true, ["/d/name", 1, "name", "/d/name/a.bin"]);
         $this->eraseOk();
         erasedataRemoveWithData(["A"], "1");
 
@@ -369,7 +369,7 @@ class RemoveWithDataTest extends TestCase
         clearstatcache(true, $name);
         $before = stat($name);
 
-        $this->frozen(true, ["/d/name", 1, "/d/name/a.bin"]);
+        $this->frozen(true, ["/d/name", 1, "name", "/d/name/a.bin"]);
         $this->eraseOk();
         erasedataRemoveWithData(["A"], "1");
 
@@ -381,7 +381,7 @@ class RemoveWithDataTest extends TestCase
             'and it is a new inode, so the name was never the file being written',
         );
         $this->assertEquals(
-            ["/d/name/a.bin","/d/name","1","1"],
+            ["name:name","/d/name/a.bin","/d/name","1","1"],
             $this->listFor("A"),
             'carrying the list, not the file that was there before',
         );
@@ -390,7 +390,7 @@ class RemoveWithDataTest extends TestCase
     public function testNoTemporaryFileSurvivesASuccess()
     {
         $this->reset();
-        $this->frozen(true, ["/d/name", 1, "/d/name/a.bin"]);
+        $this->frozen(true, ["/d/name", 1, "name", "/d/name/a.bin"]);
         $this->eraseOk();
         erasedataRemoveWithData(["A"], "1");
 
@@ -411,7 +411,7 @@ class RemoveWithDataTest extends TestCase
     public function testNoListIsPublishedForAnEraseThatWasNotConfirmed()
     {
         $this->reset();
-        $this->frozen(true, ["/d/name", 1, "/d/name/a.bin"]);
+        $this->frozen(true, ["/d/name", 1, "name", "/d/name/a.bin"]);
         $this->eraseOk();
         rXMLRPCRequest::$unconfirmed = ["A"];
         $result = erasedataRemoveWithData(["A"], "1");
@@ -440,7 +440,7 @@ class RemoveWithDataTest extends TestCase
         $this->reset();
         // Each download is erased in a request of its own, so the one whose
         // reply was lost does not decide for the one that was confirmed.
-        $this->frozen(true, ["/d/name", 1, "/d/name/a.bin"]);
+        $this->frozen(true, ["/d/name", 1, "name", "/d/name/a.bin"]);
         $this->eraseOk();
         rXMLRPCRequest::$unconfirmed = ["A"];
         $result = erasedataRemoveWithData(["A","B"], "1");
@@ -452,7 +452,7 @@ class RemoveWithDataTest extends TestCase
         );
         $this->assertTrue($this->rawListFor("A") === false, 'no list for the unconfirmed erase');
         $this->assertEquals(
-            ["/d/name/a.bin","/d/name","1","1"],
+            ["name:name","/d/name/a.bin","/d/name","1","1"],
             $this->listFor("B"),
             'and the list of the confirmed one',
         );
