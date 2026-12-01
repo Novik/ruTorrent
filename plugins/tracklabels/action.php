@@ -131,6 +131,11 @@ if ($png_name !== null) {
             $client = new Snoopy();
             $client->read_timeout = 5;
             $client->_fp_timeout = 5;
+            // The name comes from the request, so the fetch, and every hop of
+            // a redirect it follows, goes only to a public address (or a host
+            // in $httpPrivateNetworkAllowlist) and keeps no more than an icon.
+            $client->block_private = true;
+            $client->maxlength = 262144;
             foreach (['favicon.ico', 'favicon.png'] as $favicon) {
                 $url = $client->linkencode("http://{$tracker}/{$favicon}");
                 @$client->fetchComplex($url);
