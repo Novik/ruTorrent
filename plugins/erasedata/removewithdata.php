@@ -16,16 +16,18 @@ if (!function_exists('erasedataCollectPaths')) {
     {
         // rXMLRPCRequest flattens every returned value into ->val, so query one
         // torrent per request, and keep the variable-length f.multicall last:
-        // val[0] = directory, val[1] = is_multi, val[2..] = each file path.
+        // val[0] = directory, val[1] = is_multi, val[2] = name,
+        // val[3..] = each file path.
         $frozen = new rXMLRPCRequest([
             new rXMLRPCCommand(getCmd("d.get_base_path"), $hash),
             new rXMLRPCCommand(getCmd("d.is_multi_file"), $hash),
+            new rXMLRPCCommand(getCmd("d.get_name"), $hash),
             new rXMLRPCCommand(getCmd("f.multicall"), [$hash, "", getCmd("f.get_frozen_path") . "="]),
         ]);
-        if ($frozen->success() && count($frozen->val) >= 3) {
+        if ($frozen->success() && count($frozen->val) >= 4) {
             $frozen->val = array_map(['rXMLRPCRequest', 'unescapeValue'], $frozen->val);
             $files = [];
-            foreach (array_slice($frozen->val, 2) as $path) {
+            foreach (array_slice($frozen->val, 3) as $path) {
                 if (strlen($path)) {
                     $files[] = $path;
                 }
@@ -34,6 +36,7 @@ if (!function_exists('erasedataCollectPaths')) {
                 return([
                     "base" => $frozen->val[0],
                     "multi" => $frozen->val[1] ? "1" : "0",
+                    "name" => $frozen->val[2],
                     "files" => $files ]);
             }
         }
@@ -41,9 +44,10 @@ if (!function_exists('erasedataCollectPaths')) {
         $stored = new rXMLRPCRequest([
             new rXMLRPCCommand(getCmd("d.get_directory"), $hash),
             new rXMLRPCCommand(getCmd("d.is_multi_file"), $hash),
+            new rXMLRPCCommand(getCmd("d.get_name"), $hash),
             new rXMLRPCCommand(getCmd("f.multicall"), [$hash, "", getCmd("f.get_path") . "="]),
         ]);
-        if (!$stored->success() || count($stored->val) < 3) {
+        if (!$stored->success() || count($stored->val) < 4) {
             return(false);
         }
         $stored->val = array_map(['rXMLRPCRequest', 'unescapeValue'], $stored->val);
@@ -53,7 +57,7 @@ if (!function_exists('erasedataCollectPaths')) {
         }
         $isMulti = $stored->val[1] ? "1" : "0";
         $files = [];
-        foreach (array_slice($stored->val, 2) as $path) {
+        foreach (array_slice($stored->val, 3) as $path) {
             if (strlen($path)) {
                 $files[] = $dir . '/' . $path;
             }
@@ -67,6 +71,7 @@ if (!function_exists('erasedataCollectPaths')) {
         return([
             "base" => $isMulti == "1" ? $dir : $files[0],
             "multi" => $isMulti,
+            "name" => $stored->val[2],
             "files" => $files ]);
     }
 }
@@ -141,6 +146,15 @@ if (!function_exists('erasedataRemoveWithData')) {
                 continue;
             }
             $lines = $paths["files"];
+            // The collector removes the base of a multi-file download only when
+            // it is the download's own directory, which it tells by the name.
+            // A name that cannot be carried on one line is left out, and the
+            // collector then treats the base as a directory the download was
+            // added to: its files are deleted, the directory is kept.
+            if (($paths["multi"] == "1") && strlen($paths["name"])
+                && (strpbrk($paths["name"], "/\r\n") === false)) {
+                array_unshift($lines, "name:" . $paths["name"]);
+            }
             $lines[] = $paths["base"];
             $lines[] = $paths["multi"];
             $lines[] = $forceDelete;

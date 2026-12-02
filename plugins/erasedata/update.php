@@ -173,6 +173,26 @@ function usersOf($claimed)
     return($users);
 }
 
+// The line a list starts with when it names its download, followed by the
+// name rtorrent reported for it (d.name).
+define('ERASEDATA_NAME_TAG', 'name:');
+
+// Whether the base path of a multi-file download is a directory of its own.
+//
+// rtorrent puts a multi-file download in <directory>/<name>, but a download
+// added with "Don't add the torrent's name to the path" (d.directory_base) has
+// the directory it was added to as its base: a downloads directory shared with
+// whatever else lies in it. Nothing rtorrent records tells the two apart
+// except the name, so the base is the download's own only when it carries the
+// download's name. A list that does not name its download -- one queued by an
+// earlier version -- has no own directory: its files are deleted and the
+// directory that held them is left. The base is never a symlink
+// (resolveBasePath()), so its last element is the name it has on disk.
+function isOwnDirectory($name, $base)
+{
+    return(($name !== null) && ($name !== '') && (basename(rtrim($base, '/')) === $name));
+}
+
 // False when rtorrent did not say which files are in use: nothing was
 // deleted, and the list is kept.
 function parseOneItem($item, $hash, $downloads, &$sizes, &$why)
@@ -180,6 +200,13 @@ function parseOneItem($item, $hash, $downloads, &$sizes, &$why)
     global $enableForceDeletion;
     eLog('*** Parse item ' . $item);
     $lines = file($item, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    // Every entry of a list is an absolute path, so a first line carrying the
+    // tag is never one of them.
+    $name = null;
+    if (is_array($lines) && count($lines)
+        && (strncmp($lines[0], ERASEDATA_NAME_TAG, strlen(ERASEDATA_NAME_TAG)) === 0)) {
+        $name = substr(array_shift($lines), strlen(ERASEDATA_NAME_TAG));
+    }
     $cnt = count($lines);
     if ($cnt <= 3) {
         return;
@@ -233,6 +260,15 @@ function parseOneItem($item, $hash, $downloads, &$sizes, &$why)
         FileUtil::toLog('erasedata: kept ' . count($kept) . ' file(s) of ' . $hash . ' that '
             . count(usersOf($kept)) . ' other loaded torrent(s) still use');
     }
+    $own_dir = $is_multi && isOwnDirectory($name, $base_path);
+    // Force deletion removes the base whole, so only a base that is the
+    // download's own directory. Any other base is a directory the download
+    // was added to, and what else lies in it is not the download's.
+    if ($force_delete && $is_multi && !$own_dir) {
+        $force_delete = false;
+        FileUtil::toLog('erasedata: the base path of ' . $hash . ' is not a directory of its own'
+            . '; only its own files are deleted');
+    }
     // Force deletion removes the base whole. While another download lies
     // under the base or uses a file of it, it deletes the download's own
     // files instead.
@@ -282,7 +318,9 @@ function parseOneItem($item, $hash, $downloads, &$sizes, &$why)
                     eLog('FAIL delete dir ' . $dir);
                 }
             }
-            if (@rmdir($real_base)) {
+            if (!$own_dir) {
+                eLog('Kept dir ' . $real_base . ', not a directory of its own');
+            } elseif (@rmdir($real_base)) {
                 eLog('Successfully delete dir ' . $real_base);
             } else {
                 eLog('FAIL delete dir ' . $real_base);

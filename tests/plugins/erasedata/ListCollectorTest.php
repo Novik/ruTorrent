@@ -406,6 +406,10 @@ class ListCollectorTest extends TestCase
     private function queue($hash, $files, $base, $multi, $force = '1')
     {
         $lines = $files;
+        // A multi-file list starts with the download's name.
+        if ($multi == '1') {
+            array_unshift($lines, 'name:' . basename($base));
+        }
         $lines[] = $base;
         $lines[] = $multi;
         $lines[] = $force;

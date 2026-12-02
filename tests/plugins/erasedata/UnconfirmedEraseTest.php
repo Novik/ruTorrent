@@ -504,7 +504,7 @@ class UnconfirmedEraseTest extends TestCase
         );
         $this->assertTrue(
             $this->daemon->calls() === [
-                'd.get_base_path', 'd.is_multi_file', 'f.multicall',
+                'd.get_base_path', 'd.is_multi_file', 'd.get_name', 'f.multicall',
                 'd.set_custom5', 'd.delete_tied', 'd.erase'],
             'the paths are read first, then the download is erased in one request: '
             . implode(' ', $this->daemon->calls()),
@@ -545,7 +545,7 @@ class UnconfirmedEraseTest extends TestCase
         // A download not opened since rtorrent started has no frozen paths, so
         // the writer reads d.directory and f.path instead.
         $this->startDaemon(
-            [['', 1, '', ''], [$download['base'], 1, 'one.bin', 'sub/a\\"b.bin'], $this->eraseReply()],
+            [['', 1, '', '', ''], [$download['base'], 1, basename($download['base']), 'one.bin', 'sub/a\\"b.bin'], $this->eraseReply()],
             [$this->holding(self::OTHER)],
         );
         $this->assertDeletedWhole($download);
@@ -1400,7 +1400,7 @@ class UnconfirmedEraseTest extends TestCase
      */
     private function pathsReply($download)
     {
-        return array_merge([$download['base'], 1], $download['files']);
+        return array_merge([$download['base'], 1, basename($download['base'])], $download['files']);
     }
 
     /** What the daemon answers the erase request: one value per command. */
