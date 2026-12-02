@@ -16,6 +16,11 @@ $useWebsiteIPv6 = "portchecker";	// Valid choices:
 // Synchronous Snoopy hooks and preliminary DNS with private-network blocking can exceed it.
 $checkPortTimeout = 15;
 
+// Reuse an Open result on page initialization for this many seconds.
+// Closed and unknown results are always checked again.
+// Set this to 0 to disable reading and writing the result cache.
+$checkPortCacheTTL = 3600;
+
 // Providers tried in order when the primary provider
 // cannot return a definitive result.
 //
