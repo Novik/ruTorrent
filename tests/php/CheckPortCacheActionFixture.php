@@ -139,6 +139,9 @@ function fake_provider($ip, $port, $timeout, $deadline)
         $microseconds = (int) max(0, ceil(($deadline - check_port_now() - 0.5) * 1000000));
         usleep($microseconds);
     }
+    if (getenv('CLOSED_IPV4') === '1' && !$ipv6) {
+        return 1;
+    }
     return getenv('UNKNOWN_IPV6') === '1' && $ipv6 ? 0 : 2;
 }
 

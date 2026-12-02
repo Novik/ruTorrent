@@ -50,6 +50,64 @@ class CheckPortResultCacheTest extends TestCase
         }
     }
 
+    public function testClosedResultIsCheckedAgainOnInit()
+    {
+        foreach ([[], ['PRIMARY_IPV6' => 'v6']] as $settings) {
+            $this->withProfile(function ($root) use ($settings) {
+                $calls = $settings === [] ? 1 : 2;
+                $closed = ['CLOSED_IPV4' => '1'] + $settings;
+                [$response] = $this->action($root, 'init', $closed);
+                $this->assertTrue($response['ipv4_status'] === 1, 'a Closed result reaches the caller');
+                $this->assertTrue(!array_key_exists('response', $this->readEntry($root)), 'a Closed result is not stored');
+                $this->action($root, 'init', $closed);
+                $this->assertEquals(2 * $calls, $this->providerCalls($root), 'a Closed result is checked again on init');
+                [$open] = $this->action($root, 'init', $settings);
+                $this->assertTrue($open['ipv4_status'] === 2, 'the port opened since');
+                $this->action($root, 'init', $settings);
+                $this->assertEquals(3 * $calls, $this->providerCalls($root), 'an Open result is reused on init');
+            });
+        }
+    }
+
+    public function testFailedRefreshDoesNotLeaveTheOlderResult()
+    {
+        $this->withProfile(function ($root) {
+            $this->action($root);
+            $this->assertTrue(array_key_exists('response', $this->readEntry($root)), 'the first result is stored');
+            unlink($this->cachePath($root) . '.lock');
+            mkdir($this->cachePath($root) . '.lock');
+            [, $log] = $this->action($root, 'update');
+            $this->assertTrue($this->messages($log) === [basename($this->cachePath($root)) . ' could not store generation; checking without result cache'], 'the failed refresh is logged');
+            $this->assertTrue(!file_exists($this->cachePath($root)), 'the older result is removed');
+            rmdir($this->cachePath($root) . '.lock');
+            $this->action($root);
+            $this->assertEquals(3, $this->providerCalls($root), 'the next init checks again instead of serving the older result');
+        });
+    }
+
+    public function testGuardFollowsProfileMask()
+    {
+        $this->withCacheProfile(function () {
+            $previous = $GLOBALS['profileMask'];
+            $GLOBALS['profileMask'] = 0640;
+            try {
+                $cache = new rCache();
+                $key = check_port_cache_key(6881, '192.0.2.1', ['provider', false], [[], []], 15, ['ipv4' => false, 'ipv6' => true]);
+                [, $token] = check_port_cache_begin($cache, 'mode.dat', $key, 3600, false);
+                check_port_cache_finish($cache, 'mode.dat', $key, $token, [
+                    'ipv4' => '192.0.2.1', 'ipv4_port' => 6881, 'ipv4_status' => 2,
+                    'ipv6' => '-', 'ipv6_port' => 6881, 'ipv6_status' => -1,
+                ]);
+                $dir = FileUtil::getSettingsPath() . '/';
+                clearstatcache();
+                $this->assertTrue((fileperms($dir . 'mode.dat') & 0777) === 0640, 'the result follows profileMask');
+                $this->assertTrue((fileperms($dir . 'mode.dat.guard') & 0777) === 0640, 'the guard follows profileMask');
+            } finally {
+                $GLOBALS['profileMask'] = $previous;
+            }
+        });
+    }
+
     public function testResultExpiresAtConfiguredAge()
     {
         $this->withProfile(function ($root) {
@@ -406,7 +464,7 @@ class CheckPortResultCacheTest extends TestCase
                 'ipv6' => '-', 'ipv6_port' => 6881, 'ipv6_status' => -1,
             ];
             check_port_cache_finish($cache, 'test.dat', $key, $newToken, $response);
-            check_port_cache_finish($cache, 'test.dat', $key, $oldToken, ['ipv4_status' => 1] + $response);
+            check_port_cache_finish($cache, 'test.dat', $key, $oldToken, ['ipv4' => '192.0.2.9'] + $response);
             $entry = ['__hash__' => 'test.dat'];
             $this->assertTrue($cache->get($entry), 'result is stored');
             $this->assertTrue(($entry['response'] ?? null) === $response, 'older response cannot replace newer');
@@ -446,6 +504,9 @@ class CheckPortResultCacheTest extends TestCase
         $unexpectedIp = $entry;
         $unexpectedIp['response']['ipv6'] = '2001:db8::1';
         $this->assertTrue(check_port_cached_result($unexpectedIp, $key, $now, 3600) === null, 'unavailable status has no IP');
+        $closed = $entry;
+        $closed['response']['ipv4_status'] = 1;
+        $this->assertTrue(check_port_cached_result($closed, $key, $now, 3600) === null, 'a Closed result is not reused');
         $noResult = $entry;
         $noResult['response']['ipv4_status'] = 0;
         $this->assertTrue(check_port_cached_result($noResult, $key, $now, 3600) === null, 'no confirmed result misses');

@@ -44,6 +44,7 @@ function check_port_cached_result($entry, $key, $now, $ttl)
     return check_port_cache_response($entry['response'], $key);
 }
 
+// Only Open is reused: a Closed port is checked again on every page initialization.
 // Unavailable is a result only for a family this server cannot check; after a failed address lookup it is not.
 function check_port_cache_response($response, $key)
 {
@@ -52,7 +53,7 @@ function check_port_cache_response($response, $key)
         $ip = $response[$version] ?? null;
         $status = $response[$version . '_status'] ?? null;
         if (($response[$version . '_port'] ?? null) !== $key['port']
-            || !in_array($status, [-1, 1, 2], true)
+            || !in_array($status, [-1, 2], true)
             || ($status === -1
                 ? $ip !== '-' || !$key['unavailable'][$version]
                 : filter_var($ip, FILTER_VALIDATE_IP, $flag) === false)) {
@@ -73,6 +74,7 @@ function check_port_cache_unavailable($name, $reason, $consequence = 'checking w
 // The guard only covers cache metadata, never the external checks.
 function check_port_cache_locked($name, $callback, $consequence = 'checking without result cache')
 {
+    global $profileMask;
     $guard = $name . '.guard';
     if (!function_exists('flock')) {
         check_port_cache_unavailable($guard, 'cannot lock: flock unavailable', $consequence);
@@ -84,6 +86,7 @@ function check_port_cache_locked($name, $callback, $consequence = 'checking with
         check_port_cache_unavailable($guard, is_dir($path) ? 'is a directory' : 'could not be opened', $consequence);
         return null;
     }
+    @chmod($path, $profileMask & 0666);
     try {
         if (!rCache::flock($handle)) {
             check_port_cache_unavailable($guard, 'lock busy', $consequence);
@@ -116,6 +119,10 @@ function check_port_cache_begin($cache, $name, $key, $ttl, $reuse)
         $token = bin2hex(random_bytes(16));
         if (!$cache->set(['__hash__' => $name, 'generation' => $token])) {
             $path = FileUtil::getSettingsPath() . '/' . $name;
+            // An older result must not be served after a refresh that could not record itself.
+            if (is_file($path)) {
+                @unlink($path);
+            }
             check_port_cache_unavailable($name, is_dir($path) ? 'is a directory' : 'could not store generation');
             return [null, null];
         }
