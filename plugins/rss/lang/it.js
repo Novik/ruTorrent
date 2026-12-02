@@ -77,5 +77,6 @@
  theUILang.Directories			= "Cartelle";
  theUILang.Labels			= "Etichette";
  theUILang.rssPatternExample		= "Regular Expression Example";
+ theUILang.rssRequestTimedOut		= "La richiesta RSS è scaduta.";
 
 thePlugins.get("rss").langLoaded();

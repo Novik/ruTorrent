@@ -77,5 +77,6 @@
  theUILang.Directories			= "디렉토리";
  theUILang.Labels			= "라벨";
  theUILang.rssPatternExample		= "Regular Expression Example";
+ theUILang.rssRequestTimedOut		= "RSS 요청의 제한 시간이 초과되었습니다.";
 
 thePlugins.get("rss").langLoaded();

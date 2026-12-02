@@ -77,5 +77,6 @@
  theUILang.Directories			= "Các thư mục";
  theUILang.Labels			= "Các nhãn";
  theUILang.rssPatternExample		= "Regular Expression Example";
+ theUILang.rssRequestTimedOut		= "Yêu cầu RSS quá thời gian chờ.";
 
 thePlugins.get("rss").langLoaded();

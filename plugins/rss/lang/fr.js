@@ -77,5 +77,6 @@
  theUILang.Directories			= "Répertoires";
  theUILang.Labels			= "Étiquettes";
  theUILang.rssPatternExample		= "Exemple d'expression régulière";
+ theUILang.rssRequestTimedOut		= "La requête RSS a dépassé le délai d’attente.";
 
 thePlugins.get("rss").langLoaded();

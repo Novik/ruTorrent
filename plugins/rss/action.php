@@ -84,11 +84,6 @@ switch ($cmd) {
             }
             break;
         }
-    case "get":
-        {
-            $mngr->update(true);
-            break;
-        }
     case "refreshgroup":
         {
             if (isset($_REQUEST['rss'])) {

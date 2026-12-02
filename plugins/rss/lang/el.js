@@ -77,5 +77,6 @@
  theUILang.Directories			= "Φάκελοι";
  theUILang.Labels			= "Ετικέτες";
  theUILang.rssPatternExample		= "Regular Expression Example";
+ theUILang.rssRequestTimedOut		= "Εξαντλήθηκε το χρονικό όριο του αιτήματος RSS.";
 
 thePlugins.get("rss").langLoaded();

@@ -623,14 +623,30 @@ theWebUI.loadTorrents = function(needSort)
 }
 
 
+theWebUI.retryRSSTimer = 0;
+
+theWebUI.clearRSSRetry = function()
+{
+	if(theWebUI.retryRSSTimer)
+		clearTimeout(theWebUI.retryRSSTimer);
+	theWebUI.retryRSSTimer = 0;
+}
+
+// An RSS request that timed out reloads the feed list once the request
+// timeout has passed again. Only one reload is ever pending: another timeout
+// replaces it, and a new load or a list that arrives cancels it.
 theWebUI.retryRSSRequest = function()
 {
-	theWebUI.timeout();
-	window.setTimeout("theWebUI.loadRSS()", theWebUI.settings["webui.reqtimeout"]);
+	theWebUI.show();
+	if(!theWebUI.settings["webui.ignore_timeouts"])
+		noty(theUILang.rssRequestTimedOut,"alert");
+	theWebUI.clearRSSRetry();
+	theWebUI.retryRSSTimer = setTimeout(() => theWebUI.loadRSS(), theWebUI.settings["webui.reqtimeout"]);
 }
 
 theWebUI.loadRSS = function()
 {
+	theWebUI.clearRSSRetry();
 	this.requestWithTimeout("?action=loadrss",[this.addRSSItems, this], theWebUI.retryRSSRequest);
 }
 
@@ -742,6 +758,7 @@ theWebUI.showErrors = function(errors)
 
 theWebUI.addRSSItems = function(d)
 {
+	theWebUI.clearRSSRetry();
 	const rssItems = {};
 	const rssLabels = {};
 	const table = this.getTable("rss");
@@ -1569,6 +1586,7 @@ plugin.onRemove = function()
         if(theWebUI.updateRSSTimer)
 	        clearTimeout(theWebUI.updateRSSTimer);
 	theWebUI.updateRSSTimer = 0;
+	theWebUI.clearRSSRetry();
         if(theWebUI.rsstimerUpdateIntervalId)
 	        clearInterval(theWebUI.rsstimerUpdateIntervalId);
 	theWebUI.rsstimerUpdateIntervalId = 0;
