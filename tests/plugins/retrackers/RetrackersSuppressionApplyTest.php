@@ -573,7 +573,12 @@ class RetrackersSuppressionApplyTest extends TestCase
         $lock = fopen($path, 'r');
         $this->assertTrue(flock($lock, LOCK_EX));
         try {
-            $this->assertTrue($this->refresh(0, [], []) === 'retrackersSuppressFailed');
+            // A page load leaves a busy lock to the next one, without a notice.
+            $this->assertTrue($this->refresh(0, [], []) === null);
+            $this->assertEquals([], $this->daemon->calls());
+            $this->assertTrue(strpos($this->log(), 'retrackers: suppression-lock-busy: ' . $path) !== false);
+            // Switching the setting off is reported.
+            $this->assertTrue($this->refresh(1, ['test.'], [], 'true') === 'retrackersSuppressFailed');
         } finally {
             fclose($lock);
         }
@@ -583,7 +588,10 @@ class RetrackersSuppressionApplyTest extends TestCase
         $lock = fopen($path, 'r');
         $this->assertTrue(flock($lock, LOCK_SH));
         try {
-            $this->assertTrue($this->refresh(0, [], []) === 'retrackersSuppressFailed');
+            $this->assertTrue($this->refresh(0, [], []) === null);
+            $this->assertEquals([], $this->daemon->calls());
+            $this->assertTrue(strpos($this->log(), 'retrackers: suppression-lock-busy: ' . $path) !== false);
+            $this->assertTrue($this->refresh(1, ['test.'], [], 'true') === 'retrackersSuppressFailed');
         } finally {
             fclose($lock);
         }
@@ -594,6 +602,50 @@ class RetrackersSuppressionApplyTest extends TestCase
         $this->assertTrue($this->refresh(0, [], []) === 'retrackersSuppressFailed');
         $this->assertTrue(strpos($this->log(), 'retrackers: suppression-lock-unavailable: ' . $path) !== false);
         rmdir($path);
+    }
+
+    public function testASaveWaitsForReloadWorkersToLetGo()
+    {
+        $path = $this->base . '/profile/settings/retrackers-suppression.lock';
+        $holder = proc_open(
+            [PHP_BINARY, '-r', '$lock = fopen($argv[1], "c"); flock($lock, LOCK_SH); echo "held\n"; usleep(2500000);', $path],
+            [1 => ['pipe', 'w']],
+            $pipes,
+        );
+        try {
+            $this->assertTrue(fgets($pipes[1]) === "held\n", 'the worker took the lock');
+            $started = microtime(true);
+            $result = $this->save([
+                $this->methods(), [], ['body'], [0], [self::HASH], [''], ['', '11' . self::MATCH . ' '], [''], [0],
+            ]);
+            $this->assertTrue(microtime(true) - $started >= 2, 'the save waited for the lock');
+        } finally {
+            fclose($pipes[1]);
+            proc_close($holder);
+        }
+        $this->assertTrue($result === null);
+        $this->assertTrue($this->storedCheck() === self::CHECK + 1, 'the form is stored');
+        $this->assertEquals(['', 'event.download.inserted_new', 'retrackers_suppress', $this->handler(self::CHECK + 1)], $this->parameters(3));
+        $this->assertEquals($this->marks([self::HASH], self::CHECK + 1), $this->parameters(8), 'and applied');
+    }
+
+    public function testASaveThatCannotGetTheLockStoresNothing()
+    {
+        $path = $this->base . '/profile/settings/retrackers-suppression.lock';
+        touch($path);
+        $lock = fopen($path, 'r');
+        $this->assertTrue(flock($lock, LOCK_SH));
+        try {
+            $started = microtime(true);
+            $result = $this->save([$this->methods()]);
+            $this->assertTrue(microtime(true) - $started >= 3, 'the save waited for the lock');
+        } finally {
+            fclose($lock);
+        }
+        $this->assertTrue($result === 'retrackersSuppressBusy');
+        $this->assertEquals([], $this->daemon->calls(), 'nothing is applied');
+        $this->assertTrue($this->storedCheck() === self::CHECK, 'nor stored');
+        $this->assertTrue(strpos($this->log(), 'retrackers: suppression-lock-busy: ' . $path) !== false);
     }
 
     public function testDoneSwitchesTheSettingOff()

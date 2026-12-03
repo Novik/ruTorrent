@@ -9,11 +9,18 @@ require_once(__DIR__ . '/../../php/rtorrent.php');
 if (!defined('RETRACKERS_RELOAD_LOCK_WAIT')) {
     define('RETRACKERS_RELOAD_LOCK_WAIT', 300);
 }
+// How long a save waits for reload workers to let go of the lock, in
+// seconds. Applying the form takes a few more seconds on a large session,
+// and the page gives up on a request after webui.reqtimeout, 10 s by default.
+if (!defined('RETRACKERS_SAVE_LOCK_WAIT')) {
+    define('RETRACKERS_SAVE_LOCK_WAIT', 3);
+}
 
 final class RetrackersSuppression
 {
     // Each failure is named by its theUILang key.
     public const FAILED = 'retrackersSuppressFailed';
+    public const BUSY = 'retrackersSuppressBusy';
     public const INVALID = 'retrackersSuppressInvalid';
     public const UNSUPPORTED = 'retrackersSuppressUnsupported';
     private const INSERT_EXCLUSIONS = 'retrackers.suppression.exclusions';
@@ -133,14 +140,19 @@ final class RetrackersSuppression
         if (!rRetrackers::load()->suppressionUsed()) {
             return(null);
         }
+        // A page load does not wait: the insert handler covers new downloads,
+        // and the next page load tries again. Switching off is reported.
         return(self::locked(function () use ($stop) {
             return(self::apply(rRetrackers::load(), $stop));
+        }, $stop ? self::FAILED : null, $stop ? [rCache::class, 'flock'] : function ($lock) {
+            return(self::waitForLock($lock, LOCK_EX, 0));
         }));
     }
 
     /**
      * Stores the posted Retrackers form and applies it to every download.
-     * Returns null, or the failure for notice().
+     * Returns null, or the failure for notice(). While reload workers keep
+     * the lock, nothing is stored.
      */
     public static function save()
     {
@@ -150,6 +162,8 @@ final class RetrackersSuppression
             // under it until a pass or the insert handler has applied it.
             $settings->suppressCheck++;
             return($settings->set() ?? self::apply($settings, false, true));
+        }, self::BUSY, function ($lock) {
+            return(self::waitForLock($lock, LOCK_EX, RETRACKERS_SAVE_LOCK_WAIT));
         }));
     }
 
@@ -163,15 +177,22 @@ final class RetrackersSuppression
     public static function whileReloading(callable $callback, &$failure = null)
     {
         return(self::withLock($callback, false, $failure, function ($lock) {
-            $deadline = microtime(true) + RETRACKERS_RELOAD_LOCK_WAIT;
-            while (!flock($lock, LOCK_SH | LOCK_NB)) {
-                if (microtime(true) >= $deadline) {
-                    return(false);
-                }
-                usleep(100000);
+            return(self::waitForLock($lock, LOCK_SH, RETRACKERS_RELOAD_LOCK_WAIT));
+        }, false));
+    }
+
+    // Linux gives a waiting exclusive lock no precedence over new shared
+    // ones, so each caller tries without blocking until its deadline.
+    private static function waitForLock($lock, $operation, $seconds)
+    {
+        $deadline = microtime(true) + $seconds;
+        while (!flock($lock, $operation | LOCK_NB)) {
+            if (microtime(true) >= $deadline) {
+                return(false);
             }
-            return(true);
-        }));
+            usleep(100000);
+        }
+        return(true);
     }
 
     /**
@@ -326,9 +347,9 @@ final class RetrackersSuppression
         })));
     }
 
-    private static function locked(callable $callback)
+    private static function locked(callable $callback, $busy, callable $take)
     {
-        $result = self::withLock($callback, self::FAILED, $failure, [rCache::class, 'flock']);
+        $result = self::withLock($callback, self::FAILED, $failure, $take, $busy);
         if ($failure !== null) {
             FileUtil::toLog('retrackers: ' . $failure);
         }
@@ -336,9 +357,9 @@ final class RetrackersSuppression
     }
 
     // Runs $callback once $take has the profile's suppression lock and
-    // returns its result. Without the lock it returns $refused, and $failure
-    // says why.
-    private static function withLock(callable $callback, $refused, &$failure, callable $take)
+    // returns its result. Without the lock it returns $refused, or $busy
+    // when another holder has it, and $failure says why.
+    private static function withLock(callable $callback, $refused, &$failure, callable $take, $busy)
     {
         $path = FileUtil::getSettingsPath() . '/retrackers-suppression.lock';
         $lock = self::openLock($path);
@@ -349,7 +370,7 @@ final class RetrackersSuppression
         try {
             if (!$take($lock)) {
                 $failure = 'suppression-lock-busy: ' . $path;
-                return($refused);
+                return($busy);
             }
             return($callback());
         } finally {

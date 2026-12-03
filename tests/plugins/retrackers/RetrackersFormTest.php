@@ -108,6 +108,24 @@ class RetrackersFormTest extends TestCase
         $this->assertEquals(['before'], $this->settings()['tosuppress'], 'Nothing is saved without the lock.');
     }
 
+    public function testTheActionSaysWhenReloadWorkersKeepTheLock()
+    {
+        $this->submit('suppress=1&tosuppress=before');
+        $path = $this->profile->path('profile/settings/retrackers-suppression.lock');
+        touch($path);
+        $lock = fopen($path, 'r');
+        $this->assertTrue(flock($lock, LOCK_SH));
+        try {
+            $response = $this->submit('suppress=1&tosuppress=after', '/action');
+        } finally {
+            fclose($lock);
+        }
+        $this->assertTrue(strpos($response, 'thePlugins.get("retrackers").showError("theUILang.retrackersSuppressBusy");') !== false);
+        $this->assertTrue(strpos($response, 'retrackersSuppressFailed') === false);
+        $this->assertEquals(['before'], $this->settings()['tosuppress'], 'Nothing is saved while workers hold the lock.');
+        $this->assertTrue(preg_match('/^theWebUI\.retrackers = \{.*"tosuppress":\["before"\]/', $response) === 1, 'The page gets what is stored.');
+    }
+
     public function testAFailedStoreIsReported()
     {
         $this->submit('suppress=1&tosuppress=before');
