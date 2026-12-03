@@ -4,6 +4,6 @@ plugin.version: 5.1
 rtorrent.remote: error
 rtorrent.external.error: php
 rtorrent.script.error: run.sh
-rtorrent.php.error: update.php,retrackers.php
+rtorrent.php.error: update.php,retrackers.php,suppression.php
 plugin.help: https://github.com/Novik/ruTorrent/wiki/PluginRetrackers
 php.extensions.warning: json
