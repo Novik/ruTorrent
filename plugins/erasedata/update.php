@@ -193,6 +193,28 @@ function isOwnDirectory($name, $base)
     return(($name !== null) && ($name !== '') && (basename(rtrim($base, '/')) === $name));
 }
 
+// The files plugins add to the list of a multi-file download whose base is a
+// directory of its own: files they made there for the download -- an archive
+// of it extracted in place, say -- which rtorrent does not know of. A plugin
+// takes the event "EraseDataFiles" and appends paths to "files"; "base" is the
+// base path as the list names it, "real_base" as it is on disk. What it
+// answers is checked by the caller like any entry of the list.
+function contributedFiles($hash, $base, $real_base, $name)
+{
+    $files = [];
+    // php/xmlrpc.php loads the event layer (php/settings.php).
+    if (class_exists('rTorrentSettings')) {
+        rTorrentSettings::get()->pushEvent('EraseDataFiles', [
+            'hash' => $hash,
+            'base' => rtrim($base, '/'),
+            'real_base' => $real_base,
+            'name' => $name,
+            'files' => &$files,
+        ]);
+    }
+    return(array_values(array_filter($files, 'is_string')));
+}
+
 // False when rtorrent did not say which files are in use: nothing was
 // deleted, and the list is kept.
 function parseOneItem($item, $hash, $downloads, &$sizes, &$why)
@@ -251,6 +273,21 @@ function parseOneItem($item, $hash, $downloads, &$sizes, &$why)
         return;
     }
 
+    $own_dir = $is_multi && isOwnDirectory($name, $base_path);
+    // Files plugins made in the download's own directory go with it. They are
+    // held to what an entry is held to; one that is not under the base is
+    // left alone, and does not stop the rest of the list.
+    if ($own_dir) {
+        foreach (contributedFiles($hash, $base_path, $real_base, $name) as $file) {
+            $path = containedPathUnderBase($file, $base_path, $real_base);
+            if (($path === '') || ($path === $real_base)) {
+                eLog('REFUSED, not under ' . $base_path . ': ' . $file);
+            } elseif (!in_array($path, $files, true)) {
+                $files[] = $path;
+            }
+        }
+    }
+
     // What another download rtorrent holds still uses is kept.
     $kept = erasedataClaimedFiles($files, $downloads, $sizes, $why);
     if (!is_array($kept)) {
@@ -260,7 +297,6 @@ function parseOneItem($item, $hash, $downloads, &$sizes, &$why)
         FileUtil::toLog('erasedata: kept ' . count($kept) . ' file(s) of ' . $hash . ' that '
             . count(usersOf($kept)) . ' other loaded torrent(s) still use');
     }
-    $own_dir = $is_multi && isOwnDirectory($name, $base_path);
     // Force deletion removes the base whole, so only a base that is the
     // download's own directory. Any other base is a directory the download
     // was added to, and what else lies in it is not the download's.
