@@ -23,7 +23,7 @@ describe("rTorrentStub list parsing optimizations", () => {
     loadStack();
   });
 
-  it("parses raw XMLRPC list response strings directly including XML entities and empty tags", () => {
+  it("reads an XMLRPC list answer from its text, including XML entities and empty tags", () => {
     const hash = "a".repeat(40);
     const fields = [
       hash,
@@ -42,7 +42,7 @@ describe("rTorrentStub list parsing optimizations", () => {
       "</data></array></value></param></params></methodResponse>";
 
     const stub = new window.rTorrentStub("?list=1");
-    const res = stub.getResponse(xmlStr);
+    const res = stub.getResponse(window.listXMLConverters["text xml"](xmlStr));
 
     expect(stub.isError()).toBe(0);
     expect(Object.keys(res.torrents)).toEqual([hash]);
@@ -57,7 +57,7 @@ describe("rTorrentStub list parsing optimizations", () => {
     expect(trt.seeds).toBe("3 (15)");
   });
 
-  it("routes XMLRPC fault strings through fault reporting", () => {
+  it("hands a fault to the document path and reports it", () => {
     const faultXml =
       '<?xml version="1.0"?><methodResponse><fault><value><struct>' +
       "<member><name>faultCode</name><value><int>-506</int></value></member>" +
@@ -65,13 +65,13 @@ describe("rTorrentStub list parsing optimizations", () => {
       "</struct></value></fault></methodResponse>";
 
     const stub = new window.rTorrentStub("?list=1");
-    stub.getResponse(faultXml);
+    stub.getResponse(window.listXMLConverters["text xml"](faultXml));
     expect(stub.xmlRPCFault).toBe(true);
     expect(stub.isError()).toBeGreaterThan(0);
     expect(stub.faultString[0]).toContain("Method not defined");
   });
 
-  it("validates full lists in a single pass with atomic rollback on an invalid entry", () => {
+  it("leaves the held list untouched when one entry of a full list is invalid", () => {
     const goodHash = "1".repeat(40);
     const badHash = "2".repeat(40);
     const goodRow = Array(35).fill("0");
@@ -91,6 +91,59 @@ describe("rTorrentStub list parsing optimizations", () => {
     expect(res).toBeUndefined();
     expect(stub.invalidListResponse).toBe(true);
     expect(window.theRequestManager.cid).toBe(0);
+    expect(window.theRequestManager.torrents).toEqual({});
+  });
+
+  it("calls plugin handlers only for a list it admits, with that list already held", () => {
+    const goodHash = "1".repeat(40);
+    const badHash = "2".repeat(40);
+    const goodRow = Array(35).fill("0");
+    goodRow[4] = "good";
+    goodRow[7] = "1";
+    goodRow[25] = "/dl/good";
+    goodRow[29] = "";
+    goodRow[30] = "";
+    const seen = [];
+    window.theRequestManager.addRequest("trt", null, (hash) => {
+      const held = window.theRequestManager.torrents[hash];
+      seen.push(hash + ":" + (held ? held[4] : "absent"));
+    });
+
+    let stub = new window.rTorrentStub("?list=1");
+    expect(stub.listResponse({ t: { [goodHash]: goodRow, [badHash]: ["only-one"] }, cid: 42, full: 1 })).toBeUndefined();
+    expect(seen).toEqual([]);
+
+    stub = new window.rTorrentStub("?list=1");
+    expect(stub.listResponse({ t: { [goodHash]: goodRow }, cid: 43, full: 1 })).toBeDefined();
+    expect(seen).toEqual([goodHash + ":good"]);
+  });
+
+  it("reads a comment or label that is not text as before", () => {
+    const hash = "3".repeat(40);
+    const row = Array(35).fill("0");
+    row[4] = "n";
+    row[7] = "1";
+    row[25] = "/dl/n";
+    row[29] = "";
+    row[30] = 5;
+    row[14] = 0;
+    const stub = new window.rTorrentStub("?list=1");
+    const t = stub.listResponse({ t: { [hash]: row }, cid: 44, full: 1 }).torrents[hash];
+    expect(t.comment).toBe("");
+    expect(t.label).toBe("0");
+  });
+
+  it.each([null, true, {}, ["1"]])("refuses a full row with a cell that is %p", (cell) => {
+    const hash = "4".repeat(40);
+    const row = Array(35).fill("0");
+    row[4] = "n";
+    row[7] = "1";
+    row[25] = "/dl/n";
+    row[29] = "";
+    row[10] = cell;
+    const stub = new window.rTorrentStub("?list=1");
+    expect(stub.listResponse({ t: { [hash]: row }, cid: 45, full: 1 })).toBeUndefined();
+    expect(stub.invalidListResponse).toBe(true);
     expect(window.theRequestManager.torrents).toEqual({});
   });
 });

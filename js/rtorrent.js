@@ -988,79 +988,139 @@ function rTorrentStateHeader(jqXHR)
 	return(jqXHR.getResponseHeader("X-rTorrent-State"));
 }
 
-function decodeXMLEntities(s)
+// The XMLRPC list answer read straight from its text, which is far cheaper than
+// building a document of a value per field per torrent. It reads only the shape
+// rTorrent sends, and answers null for anything else, which then goes through
+// $.parseXML exactly as before: an answer that is not well-formed is still a
+// parser error, and one that is well-formed but laid out differently is still read
+// by listParseXML.
+var listXMLTypes = { "string": true, "i4": true, "i8": true, "int": true, "boolean": true, "double": true };
+var listXMLEntities = { "amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'" };
+
+function isXMLChar(code)
 {
-	if (s.indexOf('&') === -1) return s;
-	return s.replace(/&(?:#(\d+)|#x([0-9a-fA-F]+)|([a-zA-Z]+));/g, function(m, dec, hex, named) {
-		if (dec) return String.fromCodePoint(parseInt(dec, 10));
-		if (hex) return String.fromCodePoint(parseInt(hex, 16));
-		switch (named) {
-			case 'amp': return '&';
-			case 'lt': return '<';
-			case 'gt': return '>';
-			case 'quot': return '"';
-			case 'apos': return "'";
-			default: return m;
-		}
-	});
+	return (code === 0x9) || (code === 0xA) || (code === 0xD) ||
+		((code >= 0x20) && (code <= 0xD7FF)) || ((code >= 0xE000) && (code <= 0xFFFD)) ||
+		((code >= 0x10000) && (code <= 0x10FFFF));
 }
 
-function parseListXMLString(xmlStr)
+// Text content as the XML parser would hand it over, or null where it would refuse it.
+function listXMLText(raw)
 {
+	if (raw.indexOf("\r") >= 0)
+		raw = raw.replace(/\r\n?/g, "\n");
+	if (raw.indexOf("&") < 0)
+		return(raw.trim());
+	let out = "";
+	let from = 0;
+	for (let amp = raw.indexOf("&"); amp >= 0; amp = raw.indexOf("&", from))
+	{
+		const semi = raw.indexOf(";", amp + 1);
+		if (semi < 0)
+			return(null);
+		const name = raw.substring(amp + 1, semi);
+		let text = null;
+		if (name.charCodeAt(0) === 35)
+		{
+			const code = /^#[0-9]{1,7}$/.test(name) ? parseInt(name.substring(1), 10) :
+				/^#x[0-9a-fA-F]{1,6}$/.test(name) ? parseInt(name.substring(2), 16) : -1;
+			if (isXMLChar(code))
+				text = String.fromCodePoint(code);
+		}
+		else if (Object.prototype.hasOwnProperty.call(listXMLEntities, name))
+			text = listXMLEntities[name];
+		if (text === null)
+			return(null);
+		out += raw.substring(from, amp) + text;
+		from = semi + 1;
+	}
+	return((out + raw.substring(from)).trim());
+}
+
+function parseListXMLText(text)
+{
+	const n = text.length;
+	let p = 0;
+	const skip = function() {
+		for (; p < n; p++)
+		{
+			const c = text.charCodeAt(p);
+			if ((c !== 32) && (c !== 10) && (c !== 13) && (c !== 9))
+				break;
+		}
+	};
+	const take = function(tag) {
+		skip();
+		if (!text.startsWith(tag, p))
+			return(false);
+		p += tag.length;
+		return(true);
+	};
+	skip();
+	if (text.startsWith("<?xml", p))
+	{
+		const end = text.indexOf("?>", p);
+		if (end < 0)
+			return(null);
+		p = end + 2;
+	}
+	if (!take("<methodResponse>") || !take("<params>") || !take("<param>") ||
+		!take("<value>") || !take("<array>"))
+		return(null);
 	const torrents = {};
-	const outerData = xmlStr.indexOf('<data>');
-	if (outerData !== -1) {
-		let pos = outerData + 6;
-		const len = xmlStr.length;
-		while (pos < len) {
-			const rowStart = xmlStr.indexOf('<data>', pos);
-			if (rowStart === -1) break;
-			const rowEnd = xmlStr.indexOf('</data>', rowStart + 6);
-			if (rowEnd === -1) break;
-			pos = rowEnd + 7;
-			let p = rowStart + 6;
-			let hash = '';
-			let row = null;
-			while (p < rowEnd) {
-				const vStart = xmlStr.indexOf('<value>', p);
-				if (vStart === -1 || vStart >= rowEnd) break;
-				const vEnd = xmlStr.indexOf('</value>', vStart + 7);
-				if (vEnd === -1 || vEnd > rowEnd) break;
-				p = vEnd + 8;
-				// Extract inner tag content: <string>...</string>, <i8>...</i8>, <string/>, or raw text
-				let innerStart = xmlStr.indexOf('<', vStart + 7);
-				let val;
-				if (innerStart === -1 || innerStart >= vEnd) {
-					val = decodeXMLEntities(xmlStr.substring(vStart + 7, vEnd).trim());
-				} else {
-					const openEnd = xmlStr.indexOf('>', innerStart + 1);
-					if (openEnd === -1 || openEnd >= vEnd || xmlStr.charCodeAt(openEnd - 1) === 47) {
-						val = '';
-					} else {
-						const closeStart = xmlStr.indexOf('</', openEnd + 1);
-						if (closeStart === -1 || closeStart >= vEnd) {
-							val = '';
-						} else {
-							val = decodeXMLEntities(xmlStr.substring(openEnd + 1, closeStart).trim());
-						}
-					}
+	if (!take("<data/>"))
+	{
+		if (!take("<data>"))
+			return(null);
+		while (!take("</data>"))
+		{
+			if (!take("<value>") || !take("<array>") || !take("<data>"))
+				return(null);
+			const row = [];
+			while (!take("</data>"))
+			{
+				// No text between <value> and its type: listParseXML does not read that either.
+				if (!take("<value>") || (text.charCodeAt(p) !== 60))
+					return(null);
+				const close = text.indexOf(">", p);
+				if (close < 0)
+					return(null);
+				let type = text.substring(p + 1, close);
+				let value = "";
+				if (type.endsWith("/"))
+				{
+					type = type.substring(0, type.length - 1);
+					p = close + 1;
 				}
-				if (!row) {
-					hash = val;
-					row = [];
-				} else {
-					row.push(val);
+				else
+				{
+					const end = text.indexOf("<", close + 1);
+					if ((end < 0) || !text.startsWith("</" + type + ">", end))
+						return(null);
+					value = listXMLText(text.substring(close + 1, end));
+					p = end + type.length + 3;
 				}
+				if ((value === null) || !Object.prototype.hasOwnProperty.call(listXMLTypes, type) ||
+					!text.startsWith("</value>", p))
+					return(null);
+				p += 8;
+				row.push(value);
 			}
-			if (hash && row)
-				torrents[hash] = row;
+			if (!row.length || !take("</array>") || !take("</value>"))
+				return(null);
+			torrents[row[0]] = row.slice(1);
 		}
 	}
+	if (!take("</array>") || !take("</value>") || !take("</param>") ||
+		!take("</params>") || !take("</methodResponse>"))
+		return(null);
+	skip();
+	if (p !== n)
+		return(null);
 	const deleted = [];
-	for (const hash in theRequestManager.torrents) {
+	for (const hash in theRequestManager.torrents)
 		if (!(hash in torrents))
 			deleted.push(hash);
-	}
 	return {
 		t: torrents,
 		cid: theRequestManager.cid,
@@ -1076,18 +1136,12 @@ rTorrentStub.prototype.getResponse = function(data)
 	{
 		if(!data)
 			return(ret);
-		// Fast linear string parser for XMLRPC list responses (avoids building 350k+ XML DOM nodes)
-		if (typeof data === "string") {
-			if (data.indexOf('<fault>') === -1 && data.indexOf('faultString') === -1 && this.action === "list") {
-				responseData = parseListXMLString(data);
-				if (!this.isError())
-					ret = this.processAction('Response', responseData);
-				return(ret);
-			}
-			data = $.parseXML(data);
-			responseData = data;
-			if (!data)
-				return(ret);
+		// Already read from the text by parseListXMLText (see Ajax).
+		if (data.parsedListXML)
+		{
+			if (!this.isError())
+				ret = this.processAction('Response', data.parsedListXML);
+			return(ret);
 		}
 		var fault = data.getElementsByTagName('fault');
 		if(fault && fault.length)
@@ -1478,7 +1532,7 @@ rTorrentStub.prototype.getalltrackersResponse = function(values)
  * @property {Object.<string, number>} labels_size - cumulative size of torrents by label
  */
 
-rTorrentStub.prototype.listParseXML = function(xml)
+var coreListParseXML = rTorrentStub.prototype.listParseXML = function(xml)
 {
 	// map values as in plugins/httprpc/action.php
 	// Skip datas[0] (outer array wrapper containing all rows' <value> nodes)
@@ -1487,9 +1541,8 @@ rTorrentStub.prototype.listParseXML = function(xml)
 	for (let d = 1, dlen = datas.length; d < dlen; d++) {
 		const xmlValues = datas[d].getElementsByTagName('value');
 		const vlen = xmlValues.length;
-		if (vlen < 1) continue;
-		const row = new Array(vlen - 1);
-		let hash = '';
+		const row = new Array(Math.max(vlen - 1, 0));
+		let hash;
 		for (let i = 0; i < vlen; i++) {
 			let el = xmlValues[i].firstChild;
 			while (el && !el.tagName)
@@ -1499,8 +1552,7 @@ rTorrentStub.prototype.listParseXML = function(xml)
 			if (i === 0) hash = val;
 			else row[i - 1] = val;
 		}
-		if (hash)
-			torrents[hash] = row;
+		torrents[hash] = row;
 	}
 	const deleted = [];
 	for (const hash in theRequestManager.torrents) {
@@ -1621,133 +1673,6 @@ rTorrentStub.prototype.listResponse = function(data)
 	const hasTrtHandlers = theRequestManager.trt.handlers.length > 0;
 	const outTorrents = ret.torrents;
 	let reqTorrents = theRequestManager.torrents;
-	const fastFirstFull = valid && data.full === 1 && !Array.isArray(data.t) &&
-		!(data.d && data.d.length) && Object.keys(reqTorrents).length === 0;
-
-	if (fastFirstFull)
-	{
-		const dataT = data.t;
-		for (const hash in dataT)
-		{
-			if (!Object.prototype.hasOwnProperty.call(dataT, hash))
-				continue;
-			const values = dataT[hash];
-			if (!checkId(hash) || values === null || typeof values !== "object") {
-				valid = false;
-				break;
-			}
-			if (Array.isArray(values)) {
-				for (let i = 0, vlen = values.length; i < vlen; i++) {
-					const tv = typeof values[i];
-					if (tv !== "string" && tv !== "number") {
-						valid = false;
-						break;
-					}
-				}
-				if (!valid) break;
-			} else {
-				for (const key in values) {
-					if (!Object.prototype.hasOwnProperty.call(values, key))
-						continue;
-					if (!isNonNegIntKey(key)) {
-						valid = false;
-						break;
-					}
-					const tv = typeof values[key];
-					if (tv !== "string" && tv !== "number") {
-						valid = false;
-						break;
-					}
-				}
-				if (!valid) break;
-			}
-			const name = values[4];
-			const base_path = values[25];
-			const msg = values[29];
-			if (typeof name !== "string" || typeof base_path !== "string" || typeof msg !== "string") {
-				valid = false;
-				break;
-			}
-			let state = 0;
-			const is_open = fastDecInt(values[0]);
-			const is_hash_checking = fastDecInt(values[1]);
-			const get_state = fastDecInt(values[3]);
-			const get_hashing = fastDecInt(values[23]);
-			const is_active = fastDecInt(values[28]);
-			if (is_open !== 0) {
-				state |= dStatus.started;
-				if (get_state === 0 || is_active === 0)
-					state |= dStatus.paused;
-			}
-			if (get_hashing !== 0)
-				state |= dStatus.hashing;
-			if (is_hash_checking !== 0)
-				state |= dStatus.checking;
-			if (msg.length && msg !== "Tracker: [Tried all trackers.]")
-				state |= dStatus.error;
-			const size = fastDecInt(values[5]);
-			const get_completed_chunks = fastDecInt(values[6]);
-			const get_hashed_chunks = fastDecInt(values[24]);
-			const get_size_chunks = fastDecInt(values[7]);
-			const chunks_processing = (is_hash_checking === 0) ? get_completed_chunks : get_hashed_chunks;
-			const done = Math.floor(chunks_processing / get_size_chunks * 1000);
-			const downloaded = fastDecInt(values[8]);
-			const uploaded = fastDecInt(values[9]);
-			const ratio = fastDecInt(values[10]);
-			const ul = fastDecInt(values[11]);
-			const dl = fastDecInt(values[12]);
-			const get_chunk_size = fastDecInt(values[13]);
-			const eta = (dl > 0) ? Math.floor((get_size_chunks - get_completed_chunks) * get_chunk_size / dl) : -1;
-			const rawLabel = values[14];
-			let label;
-			if (!rawLabel) {
-				label = '';
-			} else if (typeof rawLabel === "string" && rawLabel.indexOf('%') === -1) {
-				label = rawLabel.trim();
-			} else {
-				try {
-					label = decodeURIComponent(rawLabel).trim();
-				} catch(e) { label = ''; }
-			}
-			const get_peers_all = fastDecInt(values[16]) + fastDecInt(values[17]);
-			const peers_actual = values[15];
-			const seeds_actual = values[18];
-			const pos = base_path.lastIndexOf('/');
-			const save_path = (base_path.length - pos - 1 === name.length && base_path.endsWith(name)) ?
-				base_path.substring(0, pos) : base_path;
-			let comment = values[30];
-			if (typeof comment === "string" && comment.startsWith("VRS24mrker")) {
-				try {
-					comment = decodeURIComponent(comment.substr(10));
-				} catch(e) { comment = ''; }
-			}
-			const torrent = {
-				msg, state, name, size, done, downloaded, uploaded, ratio, ul, dl, eta, label,
-				peers_actual, peers_all: get_peers_all,
-				seeds_actual, seeds_all: get_peers_all,
-				remaining: values[19], priority: values[20], state_changed: values[21],
-				skip_total: values[22], base_path, save_path, created: values[26],
-				tracker_size: values[27], comment, free_diskspace: values[31],
-				private: values[32], multi_file: fastDecInt(values[33]),
-				partially_done: fastDecInt(values[34]),
-				seeds: seeds_actual + " (" + get_peers_all + ")",
-				peers: peers_actual + " (" + get_peers_all + ")"
-			};
-			if (hasTrtHandlers)
-				theRequestManager.onResponse('trt', [null].concat(values), hash, torrent);
-			outTorrents[hash] = torrent;
-		}
-		if (!valid) {
-			this.invalidListResponse = true;
-			this.faultString.push("Invalid list response ["+this.action+"]");
-			return;
-		}
-		theRequestManager.cid = data.cid;
-		theRequestManager.torrents = dataT;
-		data = null;
-		return ret;
-	}
-
 	if(valid)
 	{
 		const hasDeleted = data.d && data.d.length > 0;
@@ -1884,9 +1809,7 @@ rTorrentStub.prototype.listResponse = function(data)
 		var eta = (dl>0) ? Math.floor((get_size_chunks-get_completed_chunks)*get_chunk_size/dl) : -1;
 		var rawLabel = values[14];
 		var label;
-		if (!rawLabel) {
-			label = '';
-		} else if (typeof rawLabel === "string" && rawLabel.indexOf('%') === -1) {
+		if (typeof rawLabel === "string" && rawLabel.indexOf('%') === -1) {
 			label = rawLabel.trim();
 		} else {
 			try {
@@ -1904,7 +1827,9 @@ rTorrentStub.prototype.listResponse = function(data)
 		var save_path = (base_path.substring(pos+1) === name) ?
 			base_path.substring(0,pos) : base_path;
 		var comment = values[30];
-		if (typeof comment === "string" && comment.startsWith("VRS24mrker")) {
+		if (typeof comment !== "string") {
+			comment = '';
+		} else if (comment.startsWith("VRS24mrker")) {
 			try {
 				comment = decodeURIComponent(comment.substr(10));
 			} catch(e) { comment = ''; }
@@ -1961,64 +1886,15 @@ rTorrentStub.prototype.logErrorMessages = function()
 		noty(this.faultString[i],"error");
 }
 
-if (typeof $ !== "undefined" && typeof $.ajaxTransport === "function")
-{
-	// Use native XHR responseType="json" for async JSON requests (avoiding copying
-	// multi-megabyte responses to UTF-16 strings before JSON.parse()) and raw text
-	// for async XMLRPC list responses (avoiding building 350k+ XML DOM nodes).
-	// Registered on "+*" so tests loaded afterward calling "+*"/"+json"/"+xml" still win.
-	$.ajaxTransport("+*", function(options)
+// jQuery's own transport and its own error handling stay; only the step that
+// turns a list's text into data changes, and only while listParseXML is core's.
+var listXMLConverters = {
+	"text xml": function(text)
 	{
-		const isFastJson = options.dataType === "json";
-		const isFastXmlList = options.dataType === "xml" && options._fastXmlList;
-		if ((!isFastJson && !isFastXmlList) || !options.async || typeof XMLHttpRequest === "undefined" || options.crossDomain ||
-			(options.xhr && $.ajaxSettings && options.xhr !== $.ajaxSettings.xhr))
-			return;
-		let xhr;
-		return {
-			send: function(headers, complete)
-			{
-				xhr = options.xhr ? options.xhr() : new XMLHttpRequest();
-				if (!xhr || (isFastJson && !("responseType" in xhr))) {
-					complete(0, "error");
-					return;
-				}
-				xhr.open(options.type, options.url, true, options.username, options.password);
-				if (isFastJson)
-					xhr.responseType = "json";
-				for (const h in headers)
-					if (headers[h] !== undefined)
-						xhr.setRequestHeader(h, headers[h]);
-				xhr.onload = function()
-				{
-					const status = xhr.status;
-					const statusText = xhr.statusText;
-					const hdrs = xhr.getAllResponseHeaders();
-					if (status === 204) {
-						complete(204, "nocontent", { text: "" }, hdrs);
-					} else if (isFastXmlList) {
-						complete(status, statusText || (status >= 200 && status < 300 ? "OK" : "error"), { xml: xhr.responseText }, hdrs);
-					} else if (status >= 200 && status < 300 || status === 304) {
-						complete(status, statusText || "OK", { json: xhr.response }, hdrs);
-					} else {
-						complete(status, statusText || "error", { json: xhr.response }, hdrs);
-					}
-				};
-				xhr.onerror = function() { complete(0, "error"); };
-				xhr.ontimeout = function() { complete(0, "timeout"); };
-				xhr.onabort = function() { complete(0, "abort"); };
-				xhr.send(options.hasContent && options.data || null);
-			},
-			abort: function()
-			{
-				if (xhr) {
-					xhr.onload = xhr.onerror = xhr.ontimeout = xhr.onabort = null;
-					xhr.abort();
-				}
-			}
-		};
-	});
-}
+		const list = (typeof text === "string") ? parseListXMLText(text) : null;
+		return(list ? { parsedListXML: list } : $.parseXML(text));
+	}
+};
 
 function Ajax(URI, isASync, onComplete, onTimeout, onError, reqTimeout, partialData)
 {
@@ -2042,7 +1918,8 @@ function Ajax(URI, isASync, onComplete, onTimeout, onError, reqTimeout, partialD
 		cache: stub.cache,
 		ifModified: stub.ifModified,
 		dataType: stub.dataType,
-		_fastXmlList: (stub.action === "list" && stub.dataType === "xml"),
+		converters: ((stub.action === "list") && (stub.dataType === "xml") &&
+			(stub.listParseXML === coreListParseXML)) ? listXMLConverters : undefined,
 		traditional: true,
 		global: true
 	});
