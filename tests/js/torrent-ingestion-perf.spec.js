@@ -172,6 +172,30 @@ describe("CategoryList panelClosed, getLabelIds isolation, and filter matcher op
     expect(second).toEqual(["dls"]);
     expect(first).toEqual(["com", "mutated"]);
   });
+  it("returns a copy, never the getLabelIdsFn array, when a label rule exists, whether it matches or not", () => {
+    let base = null;
+    const stat = CategoryListStatistic.from("pview", [], {
+      ptracker: [
+        () => {
+          base = ["tracker_a", "tracker_b"];
+          return base;
+        },
+        { tracker_error: (_hash, torrent) => torrent.error === true },
+      ],
+    });
+    const panel = stat._panels.ptracker;
+
+    const matched = panel.getLabelIds("h1", { error: true });
+    expect(matched).toEqual(["tracker_a", "tracker_b", "tracker_error"]);
+    expect(matched).not.toBe(base);
+    expect(base).toEqual(["tracker_a", "tracker_b"]);
+
+    const unmatched = panel.getLabelIds("h2", { error: false });
+    expect(unmatched).toEqual(["tracker_a", "tracker_b"]);
+    expect(unmatched).not.toBe(base);
+    unmatched.push("caller_added");
+    expect(base).toEqual(["tracker_a", "tracker_b"]);
+  });
 
   it("builds a pre-bound filter matcher matching selected() for empty, single, multi-panel, and missing buckets", () => {
     const stat = CategoryListStatistic.from("pview", [], {
@@ -485,6 +509,70 @@ describe("theWebUI ingestion, status icon cache, view sizes, settings, and resiz
       window.theWebUI.update = origUpdate;
       window.theWebUI.updateQuickSearch = origQuickSearch;
       window.theWebUI.configured = origConfigured;
+    }
+  });
+  it("saves settings once, after the debounce, when the category list changes panel order or closed state", () => {
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      '<div id="CatList"></div><button id="pview_save_view_button"></button>'
+    );
+    const catList = document.getElementById("CatList");
+    catList.panelAttribs = { pview: {}, pstate: {}, plabel: {}, psearch: {} };
+    catList.panelLabelAttribs = {
+      pview: new Map([["pview_all", { text: "All" }]]),
+      pstate: new Map([["pstate_all", { text: "All" }]]),
+      plabel: new Map([["plabel_all", { text: "All" }]]),
+      psearch: new Map([["psearch_all", { text: "All" }]]),
+    };
+    catList.sync = jest.fn();
+    const panelClose = (panelId, closed) =>
+      Object.assign(new Event("panel-close"), { panelId, closed });
+
+    const origMake = window.theDialogManager.make;
+    const origSave = window.theWebUI.save;
+    window.theDialogManager.make = jest.fn();
+    const save = jest.fn();
+    window.theWebUI.save = save;
+    jest.useFakeTimers();
+    try {
+      const list = window.createCategoryList({ CategoryList });
+
+      // A stored panel order that lacks a panel is extended on load.
+      list.config({
+        "webui.closed_panels": {},
+        "webui.category_panels": ["pview", "pstate", "psearch"],
+        "webui.open_tegs.last": [],
+        "webui.open_tegs.keep": 0,
+        "webui.selected_labels.keep": 0,
+        "webui.selected_labels.last": {},
+        "webui.selected_labels.views": [],
+      });
+      expect(list.settings["webui.category_panels"]).toEqual(["pview", "pstate", "psearch", "plabel"]);
+      expect(save).not.toHaveBeenCalled();
+      jest.runOnlyPendingTimers();
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(window.theWebUI._catSaveTimer).toBe(0);
+
+      // Closing two panels in the same tick is written once.
+      catList.dispatchEvent(panelClose("pstate", true));
+      catList.dispatchEvent(panelClose("plabel", true));
+      expect(list.panelClosed("pstate")).toBe(true);
+      expect(list.panelClosed("plabel")).toBe(true);
+      expect(save).toHaveBeenCalledTimes(1);
+      jest.runOnlyPendingTimers();
+      expect(save).toHaveBeenCalledTimes(2);
+
+      // Repeating the current state is not a change and is not written.
+      catList.dispatchEvent(panelClose("pstate", true));
+      jest.runOnlyPendingTimers();
+      expect(save).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+      window.theDialogManager.make = origMake;
+      window.theWebUI.save = origSave;
+      window.theWebUI._catSaveTimer = 0;
+      catList.remove();
+      document.getElementById("pview_save_view_button").remove();
     }
   });
 });
