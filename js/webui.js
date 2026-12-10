@@ -2700,9 +2700,7 @@ var theWebUI = {
 	},
 
 	resizeGraph: function() {
-		// Resize graphs in #tdetails (only touch DOM when Speed tab is active)
-		if (this.activeView !== 'Speed')
-			return;
+		// Resize graphs in #tdetails
 		const tdcont = $("#tdcont");
 		this.speedGraph.resize(tdcont.width(), tdcont.height());
 	},

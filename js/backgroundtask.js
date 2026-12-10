@@ -59,10 +59,12 @@ export class BackgroundTask {
             if (keepOutput) {
               for (; i < len; i++) {
                 outputs.push(fn(inputs[i], outputs.length));
+                if (this.#taskSteps !== steps) return;
               }
             } else {
               for (; i < len; i++) {
                 fn(inputs[i], i);
+                if (this.#taskSteps !== steps) return;
               }
             }
             step.index = i;
@@ -75,10 +77,12 @@ export class BackgroundTask {
               if (keepOutput) {
                 for (; i < end; i++) {
                   outputs.push(fn(inputs[i], outputs.length));
+                  if (this.#taskSteps !== steps) return;
                 }
               } else {
                 for (; i < end; i++) {
                   fn(inputs[i], i);
+                  if (this.#taskSteps !== steps) return;
                 }
               }
               if (i < len && deadline.timeRemaining() < 1) {
@@ -96,12 +100,15 @@ export class BackgroundTask {
           stepIdx++;
           const [taskFunc, taskInput] = step;
           const output = taskFunc(taskInput, outputs.length);
+          if (this.#taskSteps !== steps) return;
           outputs.push(output);
         }
       }
     } catch (error) {
-      this.#stepIndex = stepIdx;
-      setTimeout(() => this.#taskDone(error));
+      if (this.#taskSteps === steps) {
+        this.#stepIndex = stepIdx;
+        setTimeout(() => this.#taskDone(error));
+      }
       return;
     }
 
