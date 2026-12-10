@@ -383,6 +383,8 @@ var theUILang = {
     "Du brukar ein usikker versjon av PHP. ruTorrent vil snart slutte å støtte PHP 7.x.",
   vulnerableRTorrentVersion:
     "rTorrent-versjonen du brukar har kjende sårbarheiter. Oppgrader til den nyaste versjonen. Viss ein trackar krev at du brukar ein bestemd versjon, be dei som driv han om å sjå på den lange lista over tryggleiksrettingar frå dei siste månadene.",
+  rpcGatewayConflict:
+    "More than one RPC gateway plugin is enabled, so each one answers a different part of this page. Enable exactly one of them in conf/plugins.ini",
   doRandomizeHash: "Gjer info-hashar tilfeldige for kryss-seeding",
   Recreate_files: "Lag filer på nytt",
   Address: "Adresse",

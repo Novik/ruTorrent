@@ -341,6 +341,13 @@ var theWebUI = {
 		this.requestWithoutTimeout("?action=getplugins", [this.loadPlugins, this]);
 	},
 
+	// php/getplugins.php calls this when more than one enabled plugin declares
+	// itself an RPC gateway: their names reach it as an array of strings.
+	reportRPCGatewayConflict: function(names)
+	{
+		noty(theUILang.rpcGatewayConflict + " (" + names.join(", ") + ")", "error");
+	},
+
 	getUISettings: function()
 	{
 		const retryDelay = 1000;
