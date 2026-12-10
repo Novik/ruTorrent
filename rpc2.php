@@ -30,18 +30,54 @@
  * pointless. Set it in the one location block you meant to expose, and the
  * endpoint has exactly one door.
  *
+ * $XMLRPCEndpointOwnURL = true in conf/config.php opens a second door on
+ * purpose: this file at its own URL, behind the authentication the web server
+ * applies to the rest of ruTorrent. A browser holding that authentication
+ * sends it with any request a page on another site makes it send, so there a
+ * request must also prove it is not one of those: it has to carry HTTP
+ * credentials (an Authorization header), or the X-Requested-With header that
+ * only a script on this site can send; a cookie alone is refused. Its body
+ * has to be declared text/xml or application/xml, which an HTML form cannot
+ * declare and a script on another site cannot send without a CORS preflight
+ * this file never approves.
+ *
+ * A form or JSON body is not XMLRPC: it asks in the vocabulary of ruTorrent's
+ * RPC gateway plugins (mode=list, ...), and is handed to the one that is
+ * enabled; see php/rpcdispatch.php. The same rules about who may send it
+ * apply at both doors, and a request sent from another site is refused.
+ *
  * It does not authenticate. That is the web server's job here, exactly as it
  * is for ruTorrent itself.
  */
 
-// Not reachable except from the location block the operator wrote for it.
-if (!isset($_SERVER['RUTORRENT_XMLRPC_ENDPOINT'])
-    || ($_SERVER['RUTORRENT_XMLRPC_ENDPOINT'] !== 'on')) {
+$rpc2OwnURL = !isset($_SERVER['RUTORRENT_XMLRPC_ENDPOINT'])
+    || ($_SERVER['RUTORRENT_XMLRPC_ENDPOINT'] !== 'on');
+
+require_once(dirname(__FILE__) . '/conf/config.php');
+
+// Not reachable except from the location block the operator wrote for it,
+// unless the operator has also opened its own URL.
+if ($rpc2OwnURL && (!isset($XMLRPCEndpointOwnURL) || ($XMLRPCEndpointOwnURL !== true))) {
     header('HTTP/1.1 404 Not Found');
     exit;
 }
 
-require_once(dirname(__FILE__) . '/conf/config.php');
+// A form or JSON body is a gateway request: the gateway's action.php runs as
+// a request to it would, at the top level and from its own directory. An
+// XMLRPC body sent with a form's type was XMLRPC here before there were
+// gateways, and it still is; nothing below is loaded for XMLRPC.
+$rpc2Type = isset($_SERVER['CONTENT_TYPE']) ? strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'], 2)[0])) : '';
+if ((($rpc2Type === 'application/x-www-form-urlencoded') || ($rpc2Type === 'application/json'))
+    && (substr(ltrim((string) file_get_contents('php://input')), 0, 1) !== '<')) {
+    require_once(dirname(__FILE__) . '/php/util.php');
+    require_once(dirname(__FILE__) . '/php/rpcgateways.php');
+    require_once(dirname(__FILE__) . '/php/rpcdispatch.php');
+    $rpc2Gateway = RPCDispatch::gatewayFor($rpc2OwnURL);
+    chdir(dirname($rpc2Gateway));
+    require($rpc2Gateway);
+    exit;
+}
+
 require_once(dirname(__FILE__) . '/php/xmlrpc_proxy.php');
 require_once(dirname(__FILE__) . '/php/scgitransport.php');
 
@@ -133,6 +169,39 @@ function rpc2_send($payload, $trusted)
             : 'Could not complete the rTorrent XMLRPC request.');
     }
     return $result;
+}
+
+/**
+ * At its own URL, refuse what a browser could have been made to send by a
+ * page on another site; see the comment at the top of this file.
+ */
+function rpc2_own_url_gate()
+{
+    $credentials = !empty($_SERVER['HTTP_AUTHORIZATION']) || !empty($_SERVER['PHP_AUTH_USER']);
+    $sameSiteScript = isset($_SERVER['HTTP_X_REQUESTED_WITH'])
+        && (strcasecmp($_SERVER['HTTP_X_REQUESTED_WITH'], 'XMLHttpRequest') === 0);
+    if (!$credentials && !$sameSiteScript) {
+        if (!empty($_SERVER['HTTP_COOKIE'])) {
+            rpc2_log('refused at its own URL: a cookie and no HTTP credentials or X-Requested-With header');
+            rpc2_fault('403 Forbidden', 'A cookie alone does not authorise XMLRPC requests here: '
+                . 'send HTTP credentials, or the X-Requested-With header from a script on this site.');
+        }
+        // Ask for credentials only where no browser will show a prompt for it.
+        $navigation = isset($_SERVER['HTTP_ACCEPT']) && (stripos($_SERVER['HTTP_ACCEPT'], 'text/html') !== false);
+        if (!$navigation) {
+            header('WWW-Authenticate: Basic realm="ruTorrent XMLRPC", charset="UTF-8"');
+        }
+        rpc2_fault('401 Unauthorized', 'XMLRPC requests here need HTTP credentials.');
+    }
+    $type = isset($_SERVER['CONTENT_TYPE']) ? strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'], 2)[0])) : '';
+    if (($type !== 'text/xml') && ($type !== 'application/xml')) {
+        rpc2_log('refused at its own URL: content type "' . $type . '" is not text/xml');
+        rpc2_fault('415 Unsupported Media Type', 'XMLRPC requests here must be sent as text/xml.');
+    }
+}
+
+if ($rpc2OwnURL) {
+    rpc2_own_url_gate();
 }
 
 if (!isset($_SERVER['REQUEST_METHOD']) || ($_SERVER['REQUEST_METHOD'] !== 'POST')) {

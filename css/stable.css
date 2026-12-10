@@ -78,6 +78,7 @@
   background: #F5F5F5;
   overflow: auto;
   overflow-anchor: none;
+  contain: layout style paint;
 }
 .stable-gadgets {
   position: absolute;

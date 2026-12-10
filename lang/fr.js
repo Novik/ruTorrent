@@ -330,6 +330,7 @@ var theUILang =
  worldWritableTempPath			: "Tous les utilisateurs de ce système peuvent écrire dans le répertoire temporaire et le sticky bit n’est pas positionné : n’importe lequel d’entre eux peut renommer ou supprimer les fichiers de ruTorrent qui s’y trouvent. Positionnez le sticky bit sur ce répertoire, ou indiquez à ruTorrent un répertoire dans lequel tout le monde ne peut pas écrire.",
  insecurePHPVersion		: "Vous utilisez une version de PHP non sécurisée. ruTorrent ne prendra bientôt plus en charge PHP 7.x.",
  vulnerableRTorrentVersion	: "La version de rTorrent que vous utilisez présente des vulnérabilités connues. Veuillez la mettre à jour vers la dernière version. Si un tracker vous impose une version précise, demandez à son équipe de consulter la longue liste des correctifs de sécurité publiés ces derniers mois.",
+ rpcGatewayConflict		: "More than one RPC gateway plugin is enabled, so each one answers a different part of this page. Enable exactly one of them in conf/plugins.ini",
  doRandomizeHash		: "Info hash aléatoire pour faire du 'cross-seeding'",
  Recreate_files			: "Recréation des fichiers",
  Address			: "Adresse",

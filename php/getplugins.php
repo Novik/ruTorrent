@@ -3,6 +3,7 @@
 require_once('which.php');
 require_once('pluginflags.php');
 require_once("settings.php");
+require_once('rpcgateways.php');
 
 function pluginsSort($a, $b)
 {
@@ -558,6 +559,14 @@ if ($handle = opendir('../plugins')) {
         WhichInstance::save();
     }
     closedir($handle);
+
+    // Each gateway's init.js points the page at itself, so with two enabled
+    // the page is split between them. Said on every load until one is off.
+    $gateways = RPCGateways::enabled();
+    if (count($gateways) > 1) {
+        FileUtil::toLog(RPCGateways::conflictMessage($gateways));
+        $jResult .= "theWebUI.reportRPCGatewayConflict(" . json_encode($gateways) . ");\n";
+    }
 }
 
 global $cachedPluginLoading;
