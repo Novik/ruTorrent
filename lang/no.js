@@ -330,6 +330,7 @@ var theUILang =
  worldWritableTempPath			: "Every user on this system can write to the tmp directory and the sticky bit is not set, so any of them can rename or delete ruTorrent's files in it. Set the sticky bit on it, or point ruTorrent at a directory that is not world-writable.",
  insecurePHPVersion		: "Du bruker en usikker versjon av PHP. ruTorrent vil snart slutte å støtte PHP 7.x.",
  vulnerableRTorrentVersion	: "rTorrent-versjonen du bruker har kjente sårbarheter. Oppgrader til den nyeste versjonen. Hvis en tracker krever at du bruker en bestemt versjon, be de ansvarlige der om å se på den lange listen over sikkerhetsrettelser fra de siste månedene.",
+ rpcGatewayConflict		: "More than one RPC gateway plugin is enabled, so each one answers a different part of this page. Enable exactly one of them in conf/plugins.ini",
  doRandomizeHash		: "Tilfeldiggjør info-hasher for cross-seeding",
  Recreate_files			: "Lag filer på nytt",
  Address			: "Adresse",
