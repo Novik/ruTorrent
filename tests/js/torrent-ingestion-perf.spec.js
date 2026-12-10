@@ -1,7 +1,10 @@
 import { readFileSync } from "fs";
 import { BackgroundTask } from "../../js/backgroundtask.js";
 import { CategoryList } from "../../js/category-list.js";
-import { CategoryListStatistic, PanelLabelSelection } from "../../js/panel.js";
+import {
+  CategoryListStatistic,
+  PanelLabelSelection,
+} from "../../js/panel.js";
 
 describe("BackgroundTask large-batch scaling and reset semantics", () => {
   beforeAll(() => {
@@ -89,10 +92,24 @@ describe("BackgroundTask large-batch scaling and reset semantics", () => {
     await task.run();
     expect(log).toEqual(["old", "deferred"]);
   });
+
+  it("does not reject the replacement run if a step throws after calling reset()", async () => {
+    const task = new BackgroundTask();
+    let inner;
+    const outer = task
+      .enqueueFunc(() => {
+        task.reset("replaced");
+        inner = task.enqueueFunc(() => "ok").run();
+        throw new Error("after-reset");
+      })
+      .run();
+    await expect(outer).rejects.toBe("replaced");
+    await expect(inner).resolves.toEqual(["ok"]);
+  });
 });
 
-describe("CategoryList panelClosed and filter matcher optimizations", () => {
-  it("treats unset closed_panels entries as false so initial sync does not trigger saves", () => {
+describe("CategoryList panelClosed, getLabelIds isolation, and filter matcher optimizations", () => {
+  it("treats unset closed_panels entries as false and fires config saves when panel state changes", () => {
     const onConfigChangeFn = jest.fn();
     const list = new CategoryList({
       panelAttribs: { pview: {}, pstate: {}, plabel: {}, psearch: {} },
@@ -129,9 +146,34 @@ describe("CategoryList panelClosed and filter matcher optimizations", () => {
     list.setPanelClosed("pstate", true, true);
     expect(onConfigChangeFn).toHaveBeenCalledTimes(1);
     expect(list.panelClosed("pstate")).toBe(true);
+
+    list.setPanelClosed("pstate", false, true);
+    expect(onConfigChangeFn).toHaveBeenCalledTimes(2);
+    expect(list.panelClosed("pstate")).toBe(false);
   });
 
-  it("builds a pre-bound filter matcher matching selected() for empty, single, and multi-panel selections", () => {
+  it("returns a fresh copy from CategoryPanelStatistic.getLabelIds so caller mutation cannot corrupt shared buffers", () => {
+    const shared = [];
+    const stat = CategoryListStatistic.from("pview", [], {
+      pstate: [(_hash, torrent) => {
+        shared.length = 0;
+        shared.push(torrent.done === 1000 ? "com" : "dls");
+        return shared;
+      }],
+    });
+    const panel = stat._panels.pstate;
+
+    const first = panel.getLabelIds("h1", { done: 1000 });
+    expect(first).toEqual(["com"]);
+    first.push("mutated");
+    expect(shared).toEqual(["com"]);
+
+    const second = panel.getLabelIds("h2", { done: 500 });
+    expect(second).toEqual(["dls"]);
+    expect(first).toEqual(["com", "mutated"]);
+  });
+
+  it("builds a pre-bound filter matcher matching selected() for empty, single, multi-panel, and missing buckets", () => {
     const stat = CategoryListStatistic.from("pview", [], {
       pstate: [(_, t) => [t.done === 1000 ? "com" : "dls"]],
       plabel: [(_, t) => [t.label ? `lbl_${t.label}` : "nlb"]],
@@ -161,10 +203,18 @@ describe("CategoryList panelClosed and filter matcher optimizations", () => {
     }
     expect(m2("h1")).toBe(true);
     expect(m2("h3")).toBe(false);
+
+    // Selected label whose bucket is absent/empty must reject every torrent
+    sel.select("plabel", ["lbl_nonexistent"]);
+    const mEmpty = stat.buildFilterMatcher(sel);
+    expect(typeof mEmpty).toBe("function");
+    for (const h of Object.keys(torrents)) {
+      expect(mEmpty(h)).toBe(false);
+    }
   });
 });
 
-describe("theWebUI ingestion, status icon cache, and resizeGraph behavior", () => {
+describe("theWebUI ingestion, status icon cache, view sizes, settings, and resizeGraph behavior", () => {
   beforeAll(() => {
     window.$ = window.jQuery = require("jquery");
     window.theUILang = {
@@ -178,6 +228,22 @@ describe("theWebUI ingestion, status icon cache, and resizeGraph behavior", () =
       PartialSeed: "Partial",
     };
     window.dStatus = { started: 1, paused: 2, checking: 4, hashing: 8, error: 16 };
+    window.iv = (val) => {
+      const v = val == null ? 0 : parseInt(val + "");
+      return isNaN(v) ? 0 : v;
+    };
+    window.$type = (obj) => {
+      if (obj === undefined || obj === null) return false;
+      return typeof obj;
+    };
+    window.$$ = (id) => document.getElementById(id);
+    window.GetActiveLanguage = () => "en";
+    window.theSearchEngines = { set() {} };
+    window.theTabs = { init() {}, show() {}, onShow() {} };
+    window.theDialogManager = { setHandler() {}, addHandler() {}, setEffects() {}, visible: [] };
+    window.thePlugins = { isInstalled: (name) => name === "httprpc", list: {} };
+    window.$.fn.mouseclick = function () { return this; };
+    window.theConverter = { bytes: (n) => `${n} B` };
     window.dxSTable = function () {};
     window.rSpeedGraph = function () {};
     window.Timer = function () {};
@@ -197,7 +263,10 @@ describe("theWebUI ingestion, status icon cache, and resizeGraph behavior", () =
     const script = document.createElement("script");
     script.textContent = code;
     document.body.appendChild(script);
-    document.body.insertAdjacentHTML("beforeend", '<div id="tdcont"></div>');
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      '<div id="tdcont"></div><span id="viewrows"></span><span id="viewrows_size"></span><input id="query" />'
+    );
   });
 
   it("omits individual hashes when httprpc is installed and more than 50 hashes are requested", () => {
@@ -225,7 +294,7 @@ describe("theWebUI ingestion, status icon cache, and resizeGraph behavior", () =
     jest.restoreAllMocks();
   });
 
-  it("returns distinct cached [icon, status] pairs for each torrent state", () => {
+  it("returns distinct cached [icon, status] pairs including Seeding vs PartialSeed sharing Status_Up", () => {
     const s = window.dStatus;
     expect(window.theWebUI.getStatusIcon({ state: s.started, done: 500, dl: 10, ul: 0 })).toEqual([
       "Status_Down",
@@ -235,6 +304,9 @@ describe("theWebUI ingestion, status icon cache, and resizeGraph behavior", () =
       "Status_Up",
       "Seeding",
     ]);
+    expect(
+      window.theWebUI.getStatusIcon({ state: s.started, done: 500, partially_done: 1, dl: 0, ul: 10 })
+    ).toEqual(["Status_Up", "Partial"]);
     expect(window.theWebUI.getStatusIcon({ state: s.started | s.error, done: 500, dl: 10, ul: 0 })).toEqual([
       "Status_Error_Down",
       "Downloading",
@@ -252,10 +324,173 @@ describe("theWebUI ingestion, status icon cache, and resizeGraph behavior", () =
       "Stopped",
     ]);
   });
+
+  it("clears the sizeDecimalPlaces cache when settings change via addSettings()", () => {
+    window.theWebUI.settings["webui.size_decimal_places.table.GiB"] = 1;
+    window.theWebUI._sizeDecimalCache = null;
+    expect(window.theWebUI.sizeDecimalPlaces("table", "GiB")).toBe(1);
+
+    window.theWebUI.addSettings({ "webui.size_decimal_places.table.GiB": 3 });
+    expect(window.theWebUI.sizeDecimalPlaces("table", "GiB")).toBe(3);
+  });
+
+  it("uses the selected bucket size (not total size) in updateViewRows() fast path", () => {
+    const stat = CategoryListStatistic.from("pview", [], {
+      pstate: [(_, t) => [t.done === 1000 ? "com" : "dls"]],
+    });
+    stat.scan("h1", { done: 1000, size: 100, ul: 0, dl: 0 });
+    stat.scan("h2", { done: 500, size: 500, ul: 0, dl: 0 });
+    const sel = PanelLabelSelection.fromConfig({}, ["pstate"]);
+    sel.select("pstate", ["com"]);
+
+    const fakeTable = { viewRows: 1, rows: 2 };
+    const origGetTable = window.theWebUI.getTable;
+    const origCatList = window.theWebUI.categoryList;
+    try {
+      window.theWebUI.getTable = (id) => (id === "trt" ? fakeTable : null);
+      window.theWebUI.categoryList = { statistic: stat, selection: sel };
+      window.theWebUI.updateViewRows(fakeTable);
+      expect(document.getElementById("viewrows").textContent).toBe("1/2");
+      expect(document.getElementById("viewrows_size").textContent).toBe("100 B");
+    } finally {
+      window.theWebUI.getTable = origGetTable;
+      window.theWebUI.categoryList = origCatList;
+    }
+  });
+
+  it("calls filterByLabel during addTorrents() when a selection is active on firstLoad", async () => {
+    const stat = CategoryListStatistic.from("pview", [], {
+      pstate: [(_, t) => [t.done === 1000 ? "com" : "dls"]],
+    });
+    const sel = PanelLabelSelection.fromConfig({}, ["pstate"]);
+    sel.select("pstate", ["com"]);
+
+    const fakeTable = {
+      viewRows: 1,
+      rows: 1,
+      setLazy: jest.fn(),
+      setRowById: jest.fn(),
+      syncDOM: jest.fn(),
+    };
+    const filterSpy = jest.fn();
+    const orig = {
+      torrents: window.theWebUI.torrents,
+      firstLoad: window.theWebUI.firstLoad,
+      taskAddTorrents: window.theWebUI.taskAddTorrents,
+      categoryList: window.theWebUI.categoryList,
+      getTable: window.theWebUI.getTable,
+      filterByLabel: window.theWebUI.filterByLabel,
+      setSpeedValues: window.theWebUI.setSpeedValues,
+      getAllTrackers: window.theWebUI.getAllTrackers,
+      getTotal: window.theWebUI.getTotal,
+      setInterval: window.theWebUI.setInterval,
+      loadTorrents: window.theWebUI.loadTorrents,
+    };
+    try {
+      window.theWebUI.torrents = {};
+      window.theWebUI.systemInfo = { rTorrent: { started: true } };
+      window.theWebUI.firstLoad = true;
+      window.theWebUI.taskAddTorrents = new BackgroundTask();
+      window.theWebUI.categoryList = {
+        statistic: stat,
+        selection: sel,
+        newStatistic: () =>
+          CategoryListStatistic.from("pview", [], {
+            pstate: [(_, t) => [t.done === 1000 ? "com" : "dls"]],
+          }),
+        syncAfterScan: jest.fn(),
+      };
+      window.theWebUI.getTable = () => fakeTable;
+      window.theWebUI.filterByLabel = filterSpy;
+      window.theWebUI.setSpeedValues = jest.fn();
+      window.theWebUI.getAllTrackers = jest.fn();
+      window.theWebUI.getTotal = jest.fn();
+      window.theWebUI.setInterval = jest.fn();
+      window.theWebUI.loadTorrents = jest.fn();
+
+      window.theWebUI.addTorrents({
+        torrents: {
+          h1: { state: 1, done: 500, size: 100, ul: 0, dl: 0, peers: 0, seeds: 0 },
+        },
+        labels: {},
+      });
+      await new Promise((r) => setTimeout(r, 20));
+      expect(filterSpy).toHaveBeenCalledWith(fakeTable, "h1");
+    } finally {
+      Object.assign(window.theWebUI, orig);
+    }
+  });
+
+  it("saves settings when table reverse sort direction changes and skips saving when unchanged", () => {
+    const saveSpy = jest.fn();
+    const origSave = window.theWebUI.save;
+    const origTables = window.theWebUI.tables;
+    const origGetTable = window.theWebUI.getTable;
+    const origSpeedGraph = window.theWebUI.speedGraph;
+    const origCatList = window.theWebUI.categoryList;
+    const origResize = window.theWebUI.resize;
+    const origUpdate = window.theWebUI.update;
+    const origQuickSearch = window.theWebUI.updateQuickSearch;
+    const origConfigured = window.theWebUI.configured;
+    try {
+      const trtObj = {
+        prefix: "trt",
+        sortId: "name",
+        reverse: 0,
+        sortId2: "",
+        secRev: 0,
+        create() {},
+      };
+      const flsObj = {
+        prefix: "fls",
+        create() {},
+        getSortFunc: () => () => 0,
+      };
+      window.theWebUI.save = saveSpy;
+      window.theWebUI.configured = false;
+      window.theWebUI.categoryList = { config() {} };
+      window.theWebUI.resize = () => {};
+      window.theWebUI.update = () => {};
+      window.theWebUI.updateQuickSearch = () => {};
+      window.theWebUI.tables = {
+        trt: { obj: trtObj, columns: [], container: "List", format: () => [] },
+      };
+      window.theWebUI.getTable = (k) => (k === "fls" ? flsObj : (k === "trt" ? trtObj : null));
+      window.theWebUI.speedGraph = { create() {} };
+      window.theWebUI.settings["webui.trt.sindex"] = "name";
+      window.theWebUI.settings["webui.trt.rev"] = 0;
+      window.theWebUI.settings["webui.trt.sindex2"] = "";
+      window.theWebUI.settings["webui.trt.rev2"] = 0;
+      window.theWebUI.config({
+        "webui.trt.sindex": "name",
+        "webui.trt.rev": 0,
+        "webui.trt.sindex2": "",
+        "webui.trt.rev2": 0,
+      });
+      saveSpy.mockClear();
+
+      trtObj.onsort();
+      expect(saveSpy).not.toHaveBeenCalled();
+
+      trtObj.reverse = 1;
+      trtObj.onsort();
+      expect(saveSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      window.theWebUI.save = origSave;
+      window.theWebUI.tables = origTables;
+      window.theWebUI.getTable = origGetTable;
+      window.theWebUI.speedGraph = origSpeedGraph;
+      window.theWebUI.categoryList = origCatList;
+      window.theWebUI.resize = origResize;
+      window.theWebUI.update = origUpdate;
+      window.theWebUI.updateQuickSearch = origQuickSearch;
+      window.theWebUI.configured = origConfigured;
+    }
+  });
 });
 
-describe("category-list element sync label reordering", () => {
-  it("reorders and removes labels in the DOM when label order changes", () => {
+describe("category-list element sync label and panel reordering", () => {
+  it("reorders and removes labels and updates panel order in the DOM when order changes", () => {
     document.body.innerHTML = `
       <template id="category-panel-template"><div part="heading"><span class="text"></span></div><slot name="content"></slot></template>
       <template id="panel-label-template"><div part="prefix"></div><div part="icon"></div><div part="text"></div><div part="count"></div><div part="separator"></div><div part="size"></div></template>
@@ -269,25 +504,49 @@ describe("category-list element sync label reordering", () => {
     }
 
     const catlist = document.getElementById("catlist");
-    const idsInDom = () =>
+    const labelIdsInDom = () =>
       [...document.getElementById("plabel").querySelectorAll(":scope > panel-label")].map((el) => el.id);
+    const panelIdsInDom = () =>
+      [...catlist.querySelectorAll(":scope > category-panel")].map((el) => el.id);
 
     catlist.sync(
-      { plabel: new Map([["l1", { text: "A" }], ["l2", { text: "B" }], ["l3", { text: "C" }]]) },
-      { plabel: { text: "Labels" } }
+      {
+        pview: new Map([["v1", { text: "All" }]]),
+        plabel: new Map([["l1", { text: "A" }], ["l2", { text: "B" }], ["l3", { text: "C" }]]),
+        pstate: new Map([["s1", { text: "Down" }]]),
+      },
+      {
+        pview: { text: "Views" },
+        plabel: { text: "Labels" },
+        pstate: { text: "State" },
+      }
     );
-    expect(idsInDom()).toEqual(["l1", "l2", "l3"]);
+    expect(labelIdsInDom()).toEqual(["l1", "l2", "l3"]);
+    expect(panelIdsInDom()).toEqual(["pview", "plabel", "pstate"]);
 
     catlist.sync(
-      { plabel: new Map([["l3", { text: "C" }], ["l1", { text: "A" }], ["l2", { text: "B" }]]) },
-      { plabel: { text: "Labels" } }
+      {
+        plabel: new Map([["l3", { text: "C" }], ["l1", { text: "A" }], ["l2", { text: "B" }]]),
+        pstate: new Map([["s1", { text: "Down" }]]),
+        pview: new Map([["v1", { text: "All" }]]),
+      },
+      {
+        plabel: { text: "Labels" },
+        pstate: { text: "State" },
+        pview: { text: "Views" },
+      }
     );
-    expect(idsInDom()).toEqual(["l3", "l1", "l2"]);
+    expect(labelIdsInDom()).toEqual(["l3", "l1", "l2"]);
+    expect(panelIdsInDom()).toEqual(["plabel", "pstate", "pview"]);
 
     catlist.sync(
-      { plabel: new Map([["l2", { text: "B" }], ["l3", { text: "C" }]]) },
-      { plabel: { text: "Labels" } }
+      {
+        plabel: new Map([["l2", { text: "B" }], ["l3", { text: "C" }]]),
+      },
+      {
+        plabel: { text: "Labels" },
+      }
     );
-    expect(idsInDom()).toEqual(["l2", "l3"]);
+    expect(labelIdsInDom()).toEqual(["l2", "l3"]);
   });
 });

@@ -302,7 +302,7 @@ class CategoryPanelStatistic {
   getLabelIds(hash, torrent) {
     const base = this.getLabelIdsFn(hash, torrent);
     const preds = this._predicateEntries;
-    if (!preds.length) return base;
+    if (!preds.length) return base.slice();
     let out = null;
     for (let i = 0; i < preds.length; i++) {
       if (preds[i][1](hash, torrent)) {
@@ -310,7 +310,7 @@ class CategoryPanelStatistic {
         out.push(preds[i][0]);
       }
     }
-    return out || base;
+    return out || base.slice();
   }
 
   empty() {
