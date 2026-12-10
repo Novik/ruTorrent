@@ -41,6 +41,11 @@
  * declare and a script on another site cannot send without a CORS preflight
  * this file never approves.
  *
+ * A form or JSON body is not XMLRPC: it asks in the vocabulary of ruTorrent's
+ * RPC gateway plugins (mode=list, ...), and is handed to the one that is
+ * enabled; see php/rpcdispatch.php. The same rules about who may send it
+ * apply at both doors, and a request sent from another site is refused.
+ *
  * It does not authenticate. That is the web server's job here, exactly as it
  * is for ruTorrent itself.
  */
@@ -54,6 +59,22 @@ require_once(dirname(__FILE__) . '/conf/config.php');
 // unless the operator has also opened its own URL.
 if ($rpc2OwnURL && (!isset($XMLRPCEndpointOwnURL) || ($XMLRPCEndpointOwnURL !== true))) {
     header('HTTP/1.1 404 Not Found');
+    exit;
+}
+
+// A form or JSON body is a gateway request: the gateway's action.php runs as
+// a request to it would, at the top level and from its own directory. An
+// XMLRPC body sent with a form's type was XMLRPC here before there were
+// gateways, and it still is; nothing below is loaded for XMLRPC.
+$rpc2Type = isset($_SERVER['CONTENT_TYPE']) ? strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'], 2)[0])) : '';
+if ((($rpc2Type === 'application/x-www-form-urlencoded') || ($rpc2Type === 'application/json'))
+    && (substr(ltrim((string) file_get_contents('php://input')), 0, 1) !== '<')) {
+    require_once(dirname(__FILE__) . '/php/util.php');
+    require_once(dirname(__FILE__) . '/php/rpcgateways.php');
+    require_once(dirname(__FILE__) . '/php/rpcdispatch.php');
+    $rpc2Gateway = RPCDispatch::gatewayFor($rpc2OwnURL);
+    chdir(dirname($rpc2Gateway));
+    require($rpc2Gateway);
     exit;
 }
 
