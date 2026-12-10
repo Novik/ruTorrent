@@ -63,6 +63,9 @@ if ($conf) {
     require_once($conf);
 }
 
+require_once(dirname(__FILE__) . '/plugingate.php');
+PluginGate::enforce();
+
 if (!isset($profileMask)) {
     $profileMask = 0777;
 }
