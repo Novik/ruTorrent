@@ -221,6 +221,16 @@ describe("seedingtime finished-duration highlight", () => {
     expect(table.lastRow.attr).toEqual({ link: "x", "data-seedingtime-highlight": "1" });
     expect(firstAttr).toEqual({ "data-seedingtime-highlight": "1" });
   });
+  it("leaves the attribute object the caller passed unchanged when it adds the highlight", () => {
+    theWebUI.settings[plugin.highlightSetting] = "1d";
+    const table = new dxSTable();
+    table.prefix = "trt";
+    const callerAttr = { link: "x" };
+    table.setRowById({ seedingtime: 2 * 86400 }, "H1", "icon", callerAttr);
+    expect(callerAttr).toEqual({ link: "x" });
+    expect(table.lastRow.attr).not.toBe(callerAttr);
+    expect(table.lastRow.attr).toEqual({ link: "x", "data-seedingtime-highlight": "1" });
+  });
 
   it("leaves the attributes of a non-torrent table untouched", () => {
     theWebUI.settings[plugin.highlightSetting] = "2w";
