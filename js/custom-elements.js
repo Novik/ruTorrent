@@ -58,7 +58,10 @@ class CustomHTMLElement extends HTMLElement {
         if (!Object.prototype.hasOwnProperty.call(this, attrName)) {
           Object.defineProperty(this, attrName, {
             set(value) {
-              this.toggleAttribute(attrName, value);
+              const next = Boolean(value);
+              if (next !== this.hasAttribute(attrName)) {
+                this.toggleAttribute(attrName, next);
+              }
             },
             get() {
               return this.hasAttribute(attrName);
