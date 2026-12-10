@@ -988,6 +988,86 @@ function rTorrentStateHeader(jqXHR)
 	return(jqXHR.getResponseHeader("X-rTorrent-State"));
 }
 
+function decodeXMLEntities(s)
+{
+	if (s.indexOf('&') === -1) return s;
+	return s.replace(/&(?:#(\d+)|#x([0-9a-fA-F]+)|([a-zA-Z]+));/g, function(m, dec, hex, named) {
+		if (dec) return String.fromCodePoint(parseInt(dec, 10));
+		if (hex) return String.fromCodePoint(parseInt(hex, 16));
+		switch (named) {
+			case 'amp': return '&';
+			case 'lt': return '<';
+			case 'gt': return '>';
+			case 'quot': return '"';
+			case 'apos': return "'";
+			default: return m;
+		}
+	});
+}
+
+function parseListXMLString(xmlStr)
+{
+	const torrents = {};
+	const outerData = xmlStr.indexOf('<data>');
+	if (outerData !== -1) {
+		let pos = outerData + 6;
+		const len = xmlStr.length;
+		while (pos < len) {
+			const rowStart = xmlStr.indexOf('<data>', pos);
+			if (rowStart === -1) break;
+			const rowEnd = xmlStr.indexOf('</data>', rowStart + 6);
+			if (rowEnd === -1) break;
+			pos = rowEnd + 7;
+			let p = rowStart + 6;
+			let hash = '';
+			let row = null;
+			while (p < rowEnd) {
+				const vStart = xmlStr.indexOf('<value>', p);
+				if (vStart === -1 || vStart >= rowEnd) break;
+				const vEnd = xmlStr.indexOf('</value>', vStart + 7);
+				if (vEnd === -1 || vEnd > rowEnd) break;
+				p = vEnd + 8;
+				// Extract inner tag content: <string>...</string>, <i8>...</i8>, <string/>, or raw text
+				let innerStart = xmlStr.indexOf('<', vStart + 7);
+				let val;
+				if (innerStart === -1 || innerStart >= vEnd) {
+					val = decodeXMLEntities(xmlStr.substring(vStart + 7, vEnd).trim());
+				} else {
+					const openEnd = xmlStr.indexOf('>', innerStart + 1);
+					if (openEnd === -1 || openEnd >= vEnd || xmlStr.charCodeAt(openEnd - 1) === 47) {
+						val = '';
+					} else {
+						const closeStart = xmlStr.indexOf('</', openEnd + 1);
+						if (closeStart === -1 || closeStart >= vEnd) {
+							val = '';
+						} else {
+							val = decodeXMLEntities(xmlStr.substring(openEnd + 1, closeStart).trim());
+						}
+					}
+				}
+				if (!row) {
+					hash = val;
+					row = [];
+				} else {
+					row.push(val);
+				}
+			}
+			if (hash && row)
+				torrents[hash] = row;
+		}
+	}
+	const deleted = [];
+	for (const hash in theRequestManager.torrents) {
+		if (!(hash in torrents))
+			deleted.push(hash);
+	}
+	return {
+		t: torrents,
+		cid: theRequestManager.cid,
+		d: deleted,
+	};
+}
+
 rTorrentStub.prototype.getResponse = function(data)
 {
 	var ret = "";
@@ -996,6 +1076,19 @@ rTorrentStub.prototype.getResponse = function(data)
 	{
 		if(!data)
 			return(ret);
+		// Fast linear string parser for XMLRPC list responses (avoids building 350k+ XML DOM nodes)
+		if (typeof data === "string") {
+			if (data.indexOf('<fault>') === -1 && data.indexOf('faultString') === -1 && this.action === "list") {
+				responseData = parseListXMLString(data);
+				if (!this.isError())
+					ret = this.processAction('Response', responseData);
+				return(ret);
+			}
+			data = $.parseXML(data);
+			responseData = data;
+			if (!data)
+				return(ret);
+		}
 		var fault = data.getElementsByTagName('fault');
 		if(fault && fault.length)
 		{
@@ -1388,19 +1481,95 @@ rTorrentStub.prototype.getalltrackersResponse = function(values)
 rTorrentStub.prototype.listParseXML = function(xml)
 {
 	// map values as in plugins/httprpc/action.php
-	const dataValues = this.getXMLValues(xml).slice(1);
+	// Skip datas[0] (outer array wrapper containing all rows' <value> nodes)
+	const datas = xml.getElementsByTagName('data');
 	const torrents = {};
-	for(const values of dataValues) {
-		torrents[values[0]] = values.slice(1);
+	for (let d = 1, dlen = datas.length; d < dlen; d++) {
+		const xmlValues = datas[d].getElementsByTagName('value');
+		const vlen = xmlValues.length;
+		if (vlen < 1) continue;
+		const row = new Array(vlen - 1);
+		let hash = '';
+		for (let i = 0; i < vlen; i++) {
+			let el = xmlValues[i].firstChild;
+			while (el && !el.tagName)
+				el = el.nextSibling || el.firstChild;
+			const val = el ? ('textContent' in el ? el.textContent.trim() :
+				(el.childNodes.length ? el.childNodes[0].data : '')) : '';
+			if (i === 0) hash = val;
+			else row[i - 1] = val;
+		}
+		if (hash)
+			torrents[hash] = row;
+	}
+	const deleted = [];
+	for (const hash in theRequestManager.torrents) {
+		if (!(hash in torrents))
+			deleted.push(hash);
 	}
 	return {
 		t: torrents,
 		// cache id (unused)
 		cid: theRequestManager.cid,
 		// deleted torrents
-		d: Object.keys(theRequestManager.torrents)
-			.filter(hash => !(hash in torrents)),
+		d: deleted,
 	};
+}
+
+var _HEX_LUT = new Uint8Array(128);
+for (let c = 48; c <= 57; c++) _HEX_LUT[c] = 1;
+for (let c = 65; c <= 70; c++) _HEX_LUT[c] = 1;
+for (let c = 97; c <= 102; c++) _HEX_LUT[c] = 1;
+
+function isHex40(str)
+{
+	if (typeof str !== "string" || str.length !== 40)
+		return false;
+	for (let i = 0; i < 40; i++) {
+		const c = str.charCodeAt(i);
+		if (c >= 128 || !_HEX_LUT[c])
+			return false;
+	}
+	return true;
+}
+
+function isNonNegIntKey(key)
+{
+	const len = key.length;
+	if (len === 0) return false;
+	const c0 = key.charCodeAt(0);
+	if (c0 === 48) return len === 1;
+	if (c0 < 49 || c0 > 57) return false;
+	for (let i = 1; i < len; i++) {
+		const c = key.charCodeAt(i);
+		if (c < 48 || c > 57) return false;
+	}
+	return true;
+}
+
+function fastDecInt(val)
+{
+	if (!val) return 0;
+	if (typeof val === "number") return val === val ? Math.trunc(val) : 0;
+	if (typeof val === "string") {
+		const len = val.length;
+		if (len === 1) {
+			const c = val.charCodeAt(0) - 48;
+			return (c >= 0 && c <= 9) ? c : 0;
+		}
+		const neg = val.charCodeAt(0) === 45;
+		let i = neg ? 1 : 0;
+		if (i < len && len <= 15) {
+			let num = 0;
+			for (; i < len; i++) {
+				const d = val.charCodeAt(i) - 48;
+				if (d < 0 || d > 9) return iv(val);
+				num = num * 10 + d;
+			}
+			return neg ? -num : num;
+		}
+	}
+	return iv(val);
 }
 
 /**
@@ -1418,27 +1587,201 @@ rTorrentStub.prototype.listResponse = function(data)
 			(!Array.isArray(value) || value.length === 0);
 	};
 	var valid = validMap(data) && Number.isInteger(data.cid) &&
-		validMap(data.t) && (data.full === undefined || data.full === 0 || data.full === 1) &&
-		(data.d === undefined || (Array.isArray(data.d) && data.d.every(function(hash) {
-			return typeof hash === "string" && /^[a-f0-9]{40}$/i.test(hash);
-		})));
+		validMap(data.t) && (data.full === undefined || data.full === 0 || data.full === 1);
+	if (valid && data.d !== undefined) {
+		if (!Array.isArray(data.d)) {
+			valid = false;
+		} else {
+			for (let i = 0, len = data.d.length; i < len; i++) {
+				if (!isHex40(data.d[i])) {
+					valid = false;
+					break;
+				}
+			}
+		}
+	}
+	const hasTrtHandlers = theRequestManager.trt.handlers.length > 0;
+	const outTorrents = ret.torrents;
+	let reqTorrents = theRequestManager.torrents;
+	const fastFirstFull = valid && data.full === 1 && !Array.isArray(data.t) &&
+		!(data.d && data.d.length) && Object.keys(reqTorrents).length === 0;
+
+	if (fastFirstFull)
+	{
+		const dataT = data.t;
+		for (const hash in dataT)
+		{
+			if (!Object.prototype.hasOwnProperty.call(dataT, hash))
+				continue;
+			const values = dataT[hash];
+			if (!isHex40(hash) || values === null || typeof values !== "object") {
+				valid = false;
+				break;
+			}
+			if (Array.isArray(values)) {
+				for (let i = 0, vlen = values.length; i < vlen; i++) {
+					const tv = typeof values[i];
+					if (tv !== "string" && tv !== "number") {
+						valid = false;
+						break;
+					}
+				}
+				if (!valid) break;
+			} else {
+				for (const key in values) {
+					if (!Object.prototype.hasOwnProperty.call(values, key))
+						continue;
+					if (!isNonNegIntKey(key)) {
+						valid = false;
+						break;
+					}
+					const tv = typeof values[key];
+					if (tv !== "string" && tv !== "number") {
+						valid = false;
+						break;
+					}
+				}
+				if (!valid) break;
+			}
+			const name = values[4];
+			const base_path = values[25];
+			const msg = values[29];
+			if (typeof name !== "string" || typeof base_path !== "string" || typeof msg !== "string") {
+				valid = false;
+				break;
+			}
+			let state = 0;
+			const is_open = fastDecInt(values[0]);
+			const is_hash_checking = fastDecInt(values[1]);
+			const get_state = fastDecInt(values[3]);
+			const get_hashing = fastDecInt(values[23]);
+			const is_active = fastDecInt(values[28]);
+			if (is_open !== 0) {
+				state |= dStatus.started;
+				if (get_state === 0 || is_active === 0)
+					state |= dStatus.paused;
+			}
+			if (get_hashing !== 0)
+				state |= dStatus.hashing;
+			if (is_hash_checking !== 0)
+				state |= dStatus.checking;
+			if (msg.length && msg !== "Tracker: [Tried all trackers.]")
+				state |= dStatus.error;
+			const size = fastDecInt(values[5]);
+			const get_completed_chunks = fastDecInt(values[6]);
+			const get_hashed_chunks = fastDecInt(values[24]);
+			const get_size_chunks = fastDecInt(values[7]);
+			const chunks_processing = (is_hash_checking === 0) ? get_completed_chunks : get_hashed_chunks;
+			const done = Math.floor(chunks_processing / get_size_chunks * 1000);
+			const downloaded = fastDecInt(values[8]);
+			const uploaded = fastDecInt(values[9]);
+			const ratio = fastDecInt(values[10]);
+			const ul = fastDecInt(values[11]);
+			const dl = fastDecInt(values[12]);
+			const get_chunk_size = fastDecInt(values[13]);
+			const eta = (dl > 0) ? Math.floor((get_size_chunks - get_completed_chunks) * get_chunk_size / dl) : -1;
+			const rawLabel = values[14];
+			let label;
+			if (!rawLabel) {
+				label = '';
+			} else if (typeof rawLabel === "string" && rawLabel.indexOf('%') === -1) {
+				label = rawLabel.trim();
+			} else {
+				try {
+					label = decodeURIComponent(rawLabel).trim();
+				} catch(e) { label = ''; }
+			}
+			const get_peers_all = fastDecInt(values[16]) + fastDecInt(values[17]);
+			const peers_actual = values[15];
+			const seeds_actual = values[18];
+			const pos = base_path.lastIndexOf('/');
+			const save_path = (base_path.length - pos - 1 === name.length && base_path.endsWith(name)) ?
+				base_path.substring(0, pos) : base_path;
+			let comment = values[30];
+			if (typeof comment === "string" && comment.startsWith("VRS24mrker")) {
+				try {
+					comment = decodeURIComponent(comment.substr(10));
+				} catch(e) { comment = ''; }
+			}
+			const torrent = {
+				msg, state, name, size, done, downloaded, uploaded, ratio, ul, dl, eta, label,
+				peers_actual, peers_all: get_peers_all,
+				seeds_actual, seeds_all: get_peers_all,
+				remaining: values[19], priority: values[20], state_changed: values[21],
+				skip_total: values[22], base_path, save_path, created: values[26],
+				tracker_size: values[27], comment, free_diskspace: values[31],
+				private: values[32], multi_file: fastDecInt(values[33]),
+				partially_done: fastDecInt(values[34]),
+				seeds: seeds_actual + " (" + get_peers_all + ")",
+				peers: peers_actual + " (" + get_peers_all + ")"
+			};
+			if (hasTrtHandlers)
+				theRequestManager.onResponse('trt', [null].concat(values), hash, torrent);
+			outTorrents[hash] = torrent;
+		}
+		if (!valid) {
+			this.invalidListResponse = true;
+			this.faultString.push("Invalid list response ["+this.action+"]");
+			return;
+		}
+		theRequestManager.cid = data.cid;
+		theRequestManager.torrents = dataT;
+		data = null;
+		return ret;
+	}
+
 	if(valid)
 	{
-		var deleted = new Set(data.d || []);
-		valid = Object.keys(data.t).every(function(hash) {
-			var values = data.t[hash];
-			if(!/^[a-f0-9]{40}$/i.test(hash) || values === null || typeof values !== "object")
-				return false;
-			if(!Object.keys(values).every(function(key) {
-				return /^(0|[1-9][0-9]*)$/.test(key) &&
-					(typeof values[key] === "string" || typeof values[key] === "number");
-			}))
-				return false;
-			var previous = !data.full && !deleted.has(hash) &&
-				theRequestManager.torrents[hash];
-			var merged = Object.assign({}, previous || {}, values);
-			return [4, 25, 29].every(function(key) { return typeof merged[key] === "string"; });
-		});
+		const hasDeleted = data.d && data.d.length > 0;
+		const deleted = hasDeleted ? new Set(data.d) : null;
+		const isFull = Boolean(data.full);
+		const dataT = data.t;
+		for (const hash in dataT) {
+			if (!Object.prototype.hasOwnProperty.call(dataT, hash))
+				continue;
+			const values = dataT[hash];
+			if (!isHex40(hash) || values === null || typeof values !== "object") {
+				valid = false;
+				break;
+			}
+			if (Array.isArray(values)) {
+				const vlen = values.length;
+				for (let i = 0; i < vlen; i++) {
+					const v = values[i];
+					const tv = typeof v;
+					if (tv !== "string" && tv !== "number") {
+						valid = false;
+						break;
+					}
+				}
+				if (!valid) break;
+			} else {
+				for (const key in values) {
+					if (!Object.prototype.hasOwnProperty.call(values, key))
+						continue;
+					if (!isNonNegIntKey(key)) {
+						valid = false;
+						break;
+					}
+					const tv = typeof values[key];
+					if (tv !== "string" && tv !== "number") {
+						valid = false;
+						break;
+					}
+				}
+				if (!valid) break;
+			}
+			const previous = (!isFull && (!deleted || !deleted.has(hash)))
+				? reqTorrents[hash]
+				: null;
+			const v4 = (4 in values) ? values[4] : (previous ? previous[4] : undefined);
+			const v25 = (25 in values) ? values[25] : (previous ? previous[25] : undefined);
+			const v29 = (29 in values) ? values[29] : (previous ? previous[29] : undefined);
+			if (typeof v4 !== "string" || typeof v25 !== "string" || typeof v29 !== "string") {
+				valid = false;
+				break;
+			}
+		}
 	}
 	if(!valid)
 	{
@@ -1447,40 +1790,54 @@ rTorrentStub.prototype.listResponse = function(data)
 		return;
 	}
 	theRequestManager.cid = data.cid;
+	const dataT = data.t;
 	// A full answer lists every torrent there is, so anything held that it does
 	// not mention is gone. Deletions are reported against a previous state the
 	// server no longer has, and would otherwise never arrive.
-	if(data.full)
-		for( var hash in theRequestManager.torrents )
-			if(!(hash in data.t))
-				delete theRequestManager.torrents[hash];
-	if(data.d)
-		$.each( data.d, function( ndx, hash )
+	if (data.full && !Array.isArray(dataT) && !(data.d && data.d.length) && Object.keys(reqTorrents).length === 0) {
+		theRequestManager.torrents = dataT;
+		reqTorrents = dataT;
+	} else {
+		if(data.full)
+			for( var hash in reqTorrents )
+				if(!(hash in dataT))
+					delete reqTorrents[hash];
+		if(data.d)
+			for (let i = 0, len = data.d.length; i < len; i++)
+				delete reqTorrents[data.d[i]];
+		for (const hash in dataT)
 		{
-			delete theRequestManager.torrents[hash];
-		});
-	$.each( data.t, function( hash, values )
-	{
-		if($type(theRequestManager.torrents[hash]))
-		{
-			$.each( values, function( ndx, value )
+			if (!Object.prototype.hasOwnProperty.call(dataT, hash))
+				continue;
+			const values = dataT[hash];
+			const existing = reqTorrents[hash];
+			if(existing !== undefined)
 			{
-				theRequestManager.torrents[hash][ndx] = value;
-			});
+				if (Array.isArray(values)) {
+					for (let ndx = 0, len = values.length; ndx < len; ndx++)
+						existing[ndx] = values[ndx];
+				} else {
+					for (const ndx in values)
+						if (Object.prototype.hasOwnProperty.call(values, ndx))
+							existing[ndx] = values[ndx];
+				}
+			}
+			else
+				reqTorrents[hash] = values;
 		}
-		else
-			theRequestManager.torrents[hash] = values;
-	});
-	$.each( theRequestManager.torrents, function( hash, values )
+	}
+	for (const hash in reqTorrents)
 	{
-		var torrent = {};
+		if (!Object.prototype.hasOwnProperty.call(reqTorrents, hash))
+			continue;
+		const values = reqTorrents[hash];
 		var state = 0;
-		var is_open = iv(values[0]);
-		var is_hash_checking = iv(values[1]);
-		var get_state = iv(values[3]);
-		var get_hashing = iv(values[23]);
-		var is_active = iv(values[28]);
-		torrent.msg = values[29];
+		var is_open = fastDecInt(values[0]);
+		var is_hash_checking = fastDecInt(values[1]);
+		var get_state = fastDecInt(values[3]);
+		var get_hashing = fastDecInt(values[23]);
+		var is_active = fastDecInt(values[28]);
+		var msg = values[29];
 		if(is_open!=0)
 		{
 			state|=dStatus.started;
@@ -1491,63 +1848,86 @@ rTorrentStub.prototype.listResponse = function(data)
 			state|=dStatus.hashing;
 		if(is_hash_checking!=0)
 			state|=dStatus.checking;
-		if(torrent.msg.length && torrent.msg!="Tracker: [Tried all trackers.]")
+		if(msg.length && msg!="Tracker: [Tried all trackers.]")
 			state|=dStatus.error;
-		torrent.state = state;
-		torrent.name = values[4];
-		torrent.size = iv(values[5]);
-		var get_completed_chunks = iv(values[6]);
-		var get_hashed_chunks = iv(values[24]);
-		var get_size_chunks = iv(values[7]);
+		var name = values[4];
+		var size = fastDecInt(values[5]);
+		var get_completed_chunks = fastDecInt(values[6]);
+		var get_hashed_chunks = fastDecInt(values[24]);
+		var get_size_chunks = fastDecInt(values[7]);
 		var chunks_processing = (is_hash_checking==0) ? get_completed_chunks : get_hashed_chunks;
-		torrent.done = Math.floor(chunks_processing/get_size_chunks*1000);
-		torrent.downloaded = iv(values[8]);
-		torrent.uploaded = iv(values[9]);
-		torrent.ratio = iv(values[10]);
-		torrent.ul = iv(values[11]);
-		torrent.dl = iv(values[12]);
-		var get_chunk_size = iv(values[13]);
-		torrent.eta = (torrent.dl>0) ? Math.floor((get_size_chunks-get_completed_chunks)*get_chunk_size/torrent.dl) : -1;
-		try {
-		torrent.label = decodeURIComponent(values[14]).trim();
-		} catch(e) { torrent.label = ''; }
+		var done = Math.floor(chunks_processing/get_size_chunks*1000);
+		var downloaded = fastDecInt(values[8]);
+		var uploaded = fastDecInt(values[9]);
+		var ratio = fastDecInt(values[10]);
+		var ul = fastDecInt(values[11]);
+		var dl = fastDecInt(values[12]);
+		var get_chunk_size = fastDecInt(values[13]);
+		var eta = (dl>0) ? Math.floor((get_size_chunks-get_completed_chunks)*get_chunk_size/dl) : -1;
+		var rawLabel = values[14];
+		var label;
+		if (!rawLabel) {
+			label = '';
+		} else if (typeof rawLabel === "string" && rawLabel.indexOf('%') === -1) {
+			label = rawLabel.trim();
+		} else {
+			try {
+				label = decodeURIComponent(rawLabel).trim();
+			} catch(e) { label = ''; }
+		}
 
-		var get_peers_not_connected = iv(values[16]);
-		var get_peers_connected = iv(values[17]);
+		var get_peers_not_connected = fastDecInt(values[16]);
+		var get_peers_connected = fastDecInt(values[17]);
 		var get_peers_all = get_peers_not_connected+get_peers_connected;
-		torrent.peers_actual = values[15];
-		torrent.peers_all = get_peers_all;
-		torrent.seeds_actual = values[18];
-		torrent.seeds_all = get_peers_all;
-		torrent.remaining = values[19];
-		torrent.priority = values[20];
-		torrent.state_changed = values[21];
-		torrent.skip_total = values[22];
-		torrent.base_path = values[25];
-		var pos = torrent.base_path.lastIndexOf('/');
-		torrent.save_path = (torrent.base_path.substring(pos+1) === torrent.name) ?
-			torrent.base_path.substring(0,pos) : torrent.base_path;
-		torrent.created = values[26];
-		torrent.tracker_size = values[27];
-		try {
-		torrent.comment = values[30];
-		if(torrent.comment.search("VRS24mrker")==0)
-			torrent.comment = decodeURIComponent(torrent.comment.substr(10));
-		} catch(e) { torrent.comment = ''; }
-		torrent.free_diskspace = values[31];
-		torrent.private = values[32];
-		torrent.multi_file = iv(values[33]);
-		// 1 when every selected chunk is on disk. A fully downloaded torrent
-		// satisfies that too, so callers that mean "selected done but torrent
-		// incomplete" have to pair it with the percentage. iv() answers 0 for a
-		// missing value, so a daemon that does not send the field reads as 0.
-		torrent.partially_done = iv(values[34]);
-		torrent.seeds = torrent.seeds_actual + " (" + torrent.seeds_all + ")";
-		torrent.peers = torrent.peers_actual + " (" + torrent.peers_all + ")";
-		theRequestManager.onResponse('trt', [null].concat(values), hash, torrent);
-		ret.torrents[hash] = torrent;
-		torrent = null; // clean up memory leak
-	});
+		var peers_actual = values[15];
+		var seeds_actual = values[18];
+		var base_path = values[25];
+		var pos = base_path.lastIndexOf('/');
+		var save_path = (base_path.substring(pos+1) === name) ?
+			base_path.substring(0,pos) : base_path;
+		var comment = values[30];
+		if (typeof comment === "string" && comment.startsWith("VRS24mrker")) {
+			try {
+				comment = decodeURIComponent(comment.substr(10));
+			} catch(e) { comment = ''; }
+		}
+		var torrent = {
+			msg: msg,
+			state: state,
+			name: name,
+			size: size,
+			done: done,
+			downloaded: downloaded,
+			uploaded: uploaded,
+			ratio: ratio,
+			ul: ul,
+			dl: dl,
+			eta: eta,
+			label: label,
+			peers_actual: peers_actual,
+			peers_all: get_peers_all,
+			seeds_actual: seeds_actual,
+			seeds_all: get_peers_all,
+			remaining: values[19],
+			priority: values[20],
+			state_changed: values[21],
+			skip_total: values[22],
+			base_path: base_path,
+			save_path: save_path,
+			created: values[26],
+			tracker_size: values[27],
+			comment: comment,
+			free_diskspace: values[31],
+			private: values[32],
+			multi_file: fastDecInt(values[33]),
+			partially_done: fastDecInt(values[34]),
+			seeds: seeds_actual + " (" + get_peers_all + ")",
+			peers: peers_actual + " (" + get_peers_all + ")"
+		};
+		if (hasTrtHandlers)
+			theRequestManager.onResponse('trt', [null].concat(values), hash, torrent);
+		outTorrents[hash] = torrent;
+	}
 	data = null; // clean up memory leak
 	return( ret );
 }
@@ -1561,6 +1941,65 @@ rTorrentStub.prototype.logErrorMessages = function()
 {
 	for(var i in this.faultString)
 		noty(this.faultString[i],"error");
+}
+
+if (typeof $ !== "undefined" && typeof $.ajaxTransport === "function")
+{
+	// Use native XHR responseType="json" for async JSON requests (avoiding copying
+	// multi-megabyte responses to UTF-16 strings before JSON.parse()) and raw text
+	// for async XMLRPC list responses (avoiding building 350k+ XML DOM nodes).
+	// Registered on "+*" so tests loaded afterward calling "+*"/"+json"/"+xml" still win.
+	$.ajaxTransport("+*", function(options)
+	{
+		const isFastJson = options.dataType === "json";
+		const isFastXmlList = options.dataType === "xml" && options._fastXmlList;
+		if ((!isFastJson && !isFastXmlList) || !options.async || typeof XMLHttpRequest === "undefined" || options.crossDomain ||
+			(options.xhr && $.ajaxSettings && options.xhr !== $.ajaxSettings.xhr))
+			return;
+		let xhr;
+		return {
+			send: function(headers, complete)
+			{
+				xhr = options.xhr ? options.xhr() : new XMLHttpRequest();
+				if (!xhr || (isFastJson && !("responseType" in xhr))) {
+					complete(0, "error");
+					return;
+				}
+				xhr.open(options.type, options.url, true, options.username, options.password);
+				if (isFastJson)
+					xhr.responseType = "json";
+				for (const h in headers)
+					if (headers[h] !== undefined)
+						xhr.setRequestHeader(h, headers[h]);
+				xhr.onload = function()
+				{
+					const status = xhr.status;
+					const statusText = xhr.statusText;
+					const hdrs = xhr.getAllResponseHeaders();
+					if (status === 204) {
+						complete(204, "nocontent", { text: "" }, hdrs);
+					} else if (isFastXmlList) {
+						complete(status, statusText || (status >= 200 && status < 300 ? "OK" : "error"), { xml: xhr.responseText }, hdrs);
+					} else if (status >= 200 && status < 300 || status === 304) {
+						complete(status, statusText || "OK", { json: xhr.response }, hdrs);
+					} else {
+						complete(status, statusText || "error", { json: xhr.response }, hdrs);
+					}
+				};
+				xhr.onerror = function() { complete(0, "error"); };
+				xhr.ontimeout = function() { complete(0, "timeout"); };
+				xhr.onabort = function() { complete(0, "abort"); };
+				xhr.send(options.hasContent && options.data || null);
+			},
+			abort: function()
+			{
+				if (xhr) {
+					xhr.onload = xhr.onerror = xhr.ontimeout = xhr.onabort = null;
+					xhr.abort();
+				}
+			}
+		};
+	});
 }
 
 function Ajax(URI, isASync, onComplete, onTimeout, onError, reqTimeout, partialData)
@@ -1585,6 +2024,7 @@ function Ajax(URI, isASync, onComplete, onTimeout, onError, reqTimeout, partialD
 		cache: stub.cache,
 		ifModified: stub.ifModified,
 		dataType: stub.dataType,
+		_fastXmlList: (stub.action === "list" && stub.dataType === "xml"),
 		traditional: true,
 		global: true
 	});
