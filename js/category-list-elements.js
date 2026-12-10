@@ -250,6 +250,7 @@ customElements.define(
         }
         Object.assign(panel, panelAttribs[panelId]);
 
+        let newLabelsFrag = null;
         for (const [labelId, attribs] of labelAttribs) {
           // Get or create panel-label element
           let label = document.getElementById(labelId);
@@ -257,32 +258,44 @@ customElements.define(
             label = document.createElement("panel-label");
             label.id = labelId;
             this._registerLabel(panel, label);
-            panel.appendChild(label);
+            Object.assign(label, attribs);
+            if (!newLabelsFrag) newLabelsFrag = document.createDocumentFragment();
+            newLabelsFrag.appendChild(label);
+          } else {
+            Object.assign(label, attribs);
           }
-          Object.assign(label, attribs);
         }
-        const previousLabelIds = [
-          ...panel.querySelectorAll(":scope > panel-label"),
-        ].map((label) => label.id);
+        if (newLabelsFrag) {
+          panel.appendChild(newLabelsFrag);
+        }
         const sortedLabelIds = [...labelAttribs.keys()];
-        if (!arraysEqual(previousLabelIds, sortedLabelIds)) {
-          // Sort labelids
-          panel.replaceChildren(
-            ...panel.querySelectorAll(":scope > :not(panel-label)"),
-            ...sortedLabelIds.map((labelId) => document.getElementById(labelId))
-          );
+        if (!panel._labelOrder || !arraysEqual(panel._labelOrder, sortedLabelIds)) {
+          const previousLabelIds = [
+            ...panel.querySelectorAll(":scope > panel-label"),
+          ].map((label) => label.id);
+          if (!arraysEqual(previousLabelIds, sortedLabelIds)) {
+            // Sort labelids
+            panel.replaceChildren(
+              ...panel.querySelectorAll(":scope > :not(panel-label)"),
+              ...sortedLabelIds.map((labelId) => document.getElementById(labelId))
+            );
+          }
+          panel._labelOrder = sortedLabelIds;
         }
       }
-      const previousPanelIds = [
-        ...this.querySelectorAll(":scope > category-panel"),
-      ].map((panel) => panel.id);
       const sortedPanelIds = Object.keys(panelAttribs);
-      if (!arraysEqual(previousPanelIds, sortedPanelIds)) {
-        // Sort panels
-        this.replaceChildren(
-          ...this.querySelectorAll(":scope > :not(category-panel)"),
-          ...sortedPanelIds.map((panelId) => document.getElementById(panelId))
-        );
+      if (!this._panelOrder || !arraysEqual(this._panelOrder, sortedPanelIds)) {
+        const previousPanelIds = [
+          ...this.querySelectorAll(":scope > category-panel"),
+        ].map((panel) => panel.id);
+        if (!arraysEqual(previousPanelIds, sortedPanelIds)) {
+          // Sort panels
+          this.replaceChildren(
+            ...this.querySelectorAll(":scope > :not(category-panel)"),
+            ...sortedPanelIds.map((panelId) => document.getElementById(panelId))
+          );
+        }
+        this._panelOrder = sortedPanelIds;
       }
     }
   }

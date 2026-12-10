@@ -22,26 +22,30 @@ export class CategoryList {
     };
     this.statistic = CategoryListStatistic.from("pview", this.viewSelections, {
       pstate: [
-        (_, torrent) => [
-          // Main group (Completed / Downloading / Stopped)
-          // A torrent whose deselected files own at least one chunk outright
-          // never reaches done >= 1000 -- those chunks are never fetched -- so
-          // rTorrent's d.is_partially_done counts as completed here as well.
-          (torrent.done >= 1000 || torrent.partially_done == 1)
-            ? "-_-_-com-_-_-" // Completed (even if error)
-            : (torrent.state & this.dStatus.paused)
-            ? "-_-_-wfa-_-_-" // Truly paused (Stopped)
-            : (torrent.state & this.dStatus.started)
-            ? "-_-_-dls-_-_-" // Actively downloading (Started, not Paused)
-            : "-_-_-wfa-_-_-", // Otherwise fallback to Stopped
+        (() => {
+          const out = [null, null];
+          return (_, torrent) => {
+            // Main group (Completed / Downloading / Stopped)
+            // A torrent whose deselected files own at least one chunk outright
+            // never reaches done >= 1000 -- those chunks are never fetched -- so
+            // rTorrent's d.is_partially_done counts as completed here as well.
+            out[0] = (torrent.done >= 1000 || torrent.partially_done == 1)
+              ? "-_-_-com-_-_-" // Completed (even if error)
+              : (torrent.state & this.dStatus.paused)
+              ? "-_-_-wfa-_-_-" // Truly paused (Stopped)
+              : (torrent.state & this.dStatus.started)
+              ? "-_-_-dls-_-_-" // Actively downloading (Started, not Paused)
+              : "-_-_-wfa-_-_-"; // Otherwise fallback to Stopped
 
-          // Activity group (Active / Inactive)
-          (torrent.state & this.dStatus.started)
-            ? ((torrent.dl >= 1024 || torrent.ul >= 1024)
-              ? "-_-_-act-_-_-" // Active: started + upload/download happening
-              : "-_-_-iac-_-_-") // Inactive: started but idle (no transfer)
-            : null, // No activity group for completed or stopped
-        ],
+            // Activity group (Active / Inactive)
+            out[1] = (torrent.state & this.dStatus.started)
+              ? ((torrent.dl >= 1024 || torrent.ul >= 1024)
+                ? "-_-_-act-_-_-" // Active: started + upload/download happening
+                : "-_-_-iac-_-_-") // Inactive: started but idle (no transfer)
+              : null; // No activity group for completed or stopped
+            return out;
+          };
+        })(),
 
         // Special case for Errors (only if not completed)
         {
@@ -49,22 +53,37 @@ export class CategoryList {
         },
       ],
       plabel: [
-        (_, torrent) => [
-          torrent.label ? "clabel__" + torrent.label : "-_-_-nlb-_-_-",
-        ],
+        (() => {
+          const out = [null];
+          return (_, torrent) => {
+            out[0] = torrent.label ? "clabel__" + torrent.label : "-_-_-nlb-_-_-";
+            return out;
+          };
+        })(),
       ],
 
       psearch: [
-        (_, torrent) =>
-          this.searches
-            .map((_, searchIndex) => [_, searchIndex])
-            .filter(([search]) => search.match(torrent.name))
-            .map(([_, searchIndex]) => `psearch_${searchIndex}`),
+        (() => {
+          const EMPTY = [];
+          return (_, torrent) => {
+            const searches = this.searches;
+            if (!searches.length) return EMPTY;
+            const matched = [];
+            for (let i = 0; i < searches.length; i++) {
+              if (searches[i].match(torrent.name)) {
+                matched.push(`psearch_${i}`);
+              }
+            }
+            return matched;
+          };
+        })(),
         {
           quick_search: (_, torrent) => this.matchQuickSearch(torrent.name),
         },
       ],
     });
+    this.statistic._panels.psearch._skipScan = () =>
+      this.searches.length === 0 && !this.quickSearch.search.text;
     this.refreshPanel = {
       pview: () => [
         this.updatedStatisticEntry("pview", "pview_all"),
@@ -312,7 +331,7 @@ export class CategoryList {
   }
 
   panelClosed(panelId) {
-    return this.settings["webui.closed_panels"][panelId];
+    return Boolean(this.settings["webui.closed_panels"][panelId]);
   }
 
   //
@@ -372,6 +391,10 @@ export class CategoryList {
 
   selected(hash) {
     return this.statistic.selected(hash, this.selection);
+  }
+
+  buildFilterMatcher() {
+    return this.statistic.buildFilterMatcher(this.selection);
   }
 
   rescan(panelId, labelId) {

@@ -296,25 +296,36 @@ class CategoryPanelStatistic {
     this.buckets = new Map();
     this.getLabelIdsFn = getLabelIdsFn;
     this.labelIdPredicates = labelIdPredicates ?? {};
+    this._predicateEntries = Object.entries(this.labelIdPredicates);
   }
 
   getLabelIds(hash, torrent) {
-    return this.getLabelIdsFn(hash, torrent).concat(
-      Object.entries(this.labelIdPredicates)
-        .filter(([_, predicate]) => predicate(hash, torrent))
-        .map(([labelId]) => labelId)
-    );
+    const base = this.getLabelIdsFn(hash, torrent);
+    const preds = this._predicateEntries;
+    if (!preds.length) return base.slice();
+    let out = null;
+    for (let i = 0; i < preds.length; i++) {
+      if (preds[i][1](hash, torrent)) {
+        if (!out) out = base.slice();
+        out.push(preds[i][0]);
+      }
+    }
+    return out || base.slice();
   }
 
   empty() {
-    return new this.constructor(this.getLabelIdsFn, this.labelIdPredicates);
+    const res = new this.constructor(this.getLabelIdsFn, this.labelIdPredicates);
+    res._skipScan = this._skipScan;
+    return res;
   }
 
   add(hash, torrent, labelId) {
-    const bucket = this.buckets.get(labelId) ?? new TorrentStatisticBucket();
-    const added = bucket.add(hash, torrent);
-    this.buckets.set(labelId, bucket);
-    return added;
+    let bucket = this.buckets.get(labelId);
+    if (!bucket) {
+      bucket = new TorrentStatisticBucket();
+      this.buckets.set(labelId, bucket);
+    }
+    return bucket.add(hash, torrent);
   }
 
   rescan(torrents, labelId) {
@@ -327,17 +338,30 @@ class CategoryPanelStatistic {
     } else {
       this.buckets = new Map();
     }
-    for (const [hash, torrent] of Object.entries(torrents)) {
-      for (const lId of getLabelIds(hash, torrent)) {
-        this.add(hash, torrent, lId);
+    for (const hash in torrents) {
+      const torrent = torrents[hash];
+      const ids = getLabelIds(hash, torrent);
+      for (let i = 0; i < ids.length; i++) {
+        this.add(hash, torrent, ids[i]);
       }
     }
     return this;
   }
 
   scan(hash, torrent) {
-    for (const labelId of this.getLabelIds(hash, torrent)) {
-      this.add(hash, torrent, labelId);
+    if (this._skipScan && this._skipScan()) return this;
+    const base = this.getLabelIdsFn(hash, torrent);
+    for (let i = 0; i < base.length; i++) {
+      const labelId = base[i];
+      if (labelId !== null) {
+        this.add(hash, torrent, labelId);
+      }
+    }
+    const preds = this._predicateEntries;
+    for (let i = 0; i < preds.length; i++) {
+      if (preds[i][1](hash, torrent)) {
+        this.add(hash, torrent, preds[i][0]);
+      }
     }
     return this;
   }
@@ -347,12 +371,20 @@ class CategoryPanelStatistic {
   }
 
   selected(hash, selectedLabelIds) {
-    return (
-      !selectedLabelIds.length ||
-      selectedLabelIds.some((labelId) =>
-        this.buckets.get(labelId)?.contains(hash)
-      )
-    );
+    if (selectedLabelIds instanceof Set) {
+      if (!selectedLabelIds.size) return true;
+      for (const labelId of selectedLabelIds) {
+        const bucket = this.buckets.get(labelId);
+        if (bucket && bucket.contains(hash)) return true;
+      }
+      return false;
+    }
+    if (!selectedLabelIds.length) return true;
+    for (let i = 0; i < selectedLabelIds.length; i++) {
+      const bucket = this.buckets.get(selectedLabelIds[i]);
+      if (bucket && bucket.contains(hash)) return true;
+    }
+    return false;
   }
 }
 
@@ -372,28 +404,40 @@ class CategoryListStatistic extends TorrentStatisticBucket {
     );
   }
 
+  _updatePanelCache() {
+    this._panelIds = Object.keys(this._panels);
+    this._panelList = Object.values(this._panels);
+  }
+
   panelAdd(panelId, getLabelIdsFn, labelIdPredicates) {
     this._panels[panelId] = new CategoryPanelStatistic(
       getLabelIdsFn,
       labelIdPredicates
     );
+    this._updatePanelCache();
   }
 
   panelRemove(panelId) {
     delete this._panels[panelId];
+    this._updatePanelCache();
   }
 
   constructor(viewPanelId, viewSelections, panels) {
     super();
     this._viewPanelId = viewPanelId;
     this._viewSelections = viewSelections;
-    this._viewPanel = new CategoryPanelStatistic((hash) =>
-      this._viewSelections
-        .map((viewSelection, viewIndex) => [viewSelection, viewIndex])
-        .filter(([viewSelection]) => this.selected(hash, viewSelection))
-        .map(([_, viewIndex]) => this.indexToViewId(viewIndex))
-    );
+    this._viewPanel = new CategoryPanelStatistic((hash) => {
+      if (!this._viewSelections.length) return [];
+      const matched = [];
+      for (let i = 0; i < this._viewSelections.length; i++) {
+        if (this.selected(hash, this._viewSelections[i])) {
+          matched.push(this.indexToViewId(i));
+        }
+      }
+      return matched;
+    });
     this._panels = panels;
+    this._updatePanelCache();
   }
 
   /**
@@ -425,15 +469,15 @@ class CategoryListStatistic extends TorrentStatisticBucket {
   }
 
   empty() {
+    const emptyPanels = {};
+    for (let i = 0; i < this._panelIds.length; i++) {
+      const panelId = this._panelIds[i];
+      emptyPanels[panelId] = this._panels[panelId].empty();
+    }
     return new this.constructor(
       this._viewPanelId,
       this._viewSelections,
-      Object.fromEntries(
-        Object.entries(this._panels).map(([panelId, panel]) => [
-          panelId,
-          panel.empty(),
-        ])
-      )
+      emptyPanels
     );
   }
 
@@ -444,10 +488,13 @@ class CategoryListStatistic extends TorrentStatisticBucket {
    */
   scan(hash, torrent) {
     if (super.add(hash, torrent)) {
-      for (const panel of Object.values(this._panels)) {
-        panel.scan(hash, torrent);
+      const panels = this._panelList;
+      for (let i = 0; i < panels.length; i++) {
+        panels[i].scan(hash, torrent);
       }
-      this._viewPanel.scan(hash, torrent);
+      if (this._viewSelections.length) {
+        this._viewPanel.scan(hash, torrent);
+      }
     }
   }
   ids(panelId) {
@@ -455,9 +502,70 @@ class CategoryListStatistic extends TorrentStatisticBucket {
   }
 
   selected(hash, panelLabelSelection) {
-    return Object.entries(this._panels).every(([panelId, panel]) =>
-      panel.selected(hash, panelLabelSelection.ids(panelId))
-    );
+    const active = panelLabelSelection.activeLabelIds;
+    const panelIds = this._panelIds;
+    const panels = this._panelList;
+    for (let i = 0; i < panelIds.length; i++) {
+      const selSet = active[panelIds[i]];
+      if (selSet && selSet.size > 0 && !panels[i].selected(hash, selSet)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // Returns null if every torrent matches (no active filter), otherwise a fast
+  // matcher function pre-bound to the active bucket Sets to avoid repeated
+  // Map/object lookups across 10k+ torrents.
+  buildFilterMatcher(panelLabelSelection) {
+    const active = panelLabelSelection.activeLabelIds;
+    const panelIds = this._panelIds;
+    const panels = this._panelList;
+    const groups = [];
+    for (let i = 0; i < panelIds.length; i++) {
+      const selSet = active[panelIds[i]];
+      if (selSet && selSet.size > 0) {
+        const sets = [];
+        for (const labelId of selSet) {
+          const bucket = panels[i].buckets.get(labelId);
+          if (bucket && bucket.hashes.size > 0) {
+            sets.push(bucket.hashes);
+          }
+        }
+        if (sets.length === 0) {
+          return () => false;
+        }
+        groups.push(sets);
+      }
+    }
+    if (groups.length === 0) return null;
+    if (groups.length === 1) {
+      const sets = groups[0];
+      if (sets.length === 1) {
+        const s0 = sets[0];
+        return (hash) => s0.has(hash);
+      }
+      return (hash) => {
+        for (let j = 0; j < sets.length; j++) {
+          if (sets[j].has(hash)) return true;
+        }
+        return false;
+      };
+    }
+    return (hash) => {
+      for (let i = 0; i < groups.length; i++) {
+        const sets = groups[i];
+        let hit = false;
+        for (let j = 0; j < sets.length; j++) {
+          if (sets[j].has(hash)) {
+            hit = true;
+            break;
+          }
+        }
+        if (!hit) return false;
+      }
+      return true;
+    };
   }
 
   lookup(panelId, labelId) {
@@ -467,7 +575,7 @@ class CategoryListStatistic extends TorrentStatisticBucket {
   }
 
   get panelIds() {
-    return Object.keys(this._panels);
+    return this._panelIds.slice();
   }
   hasPanel(panelId) {
     return panelId in this._panels;
