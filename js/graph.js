@@ -59,11 +59,9 @@ class rGraph {
     }
     this.checked = this.datasets.map(() => true);
 
-    // resize to same size as parent
-    aOwner.width(Math.max(aOwner.parent().width(), 1));
-    aOwner.height(Math.max(aOwner.parent().height(), 1));
-    this.width = aOwner.width();
-    this.height = aOwner.height();
+    this._owner = aOwner;
+    this.width = 1;
+    this.height = 1;
     this._animationRequestId = 0;
 
     this._hoverItem = null;
@@ -86,12 +84,34 @@ class rGraph {
       );
     };
     this.badTextCache = true;
+    this.plot = null;
+    if (!this.webuiView || theWebUI.activeView === this.webuiView) {
+      this._ensurePlot();
+    }
+  }
+
+  _ensurePlot() {
+    if (this.plot || !this._owner) return this.plot;
+    if (typeof $.plot !== "function") {
+      if (typeof theWebUI !== "undefined" && typeof theWebUI.loadDeferredScripts === "function") {
+        theWebUI.loadDeferredScripts();
+        setTimeout(() => this.draw(), 50);
+      }
+      return null;
+    }
+    const aOwner = this._owner;
+    aOwner.width(Math.max(aOwner.parent().width(), this.width, 1));
+    aOwner.height(Math.max(aOwner.parent().height(), this.height, 1));
+    this.width = aOwner.width();
+    this.height = aOwner.height();
     this.plot = $.plot(aOwner, this.data, this.options);
+    return this.plot;
   }
 
   onHoverItemChanged(item) {}
 
   update() {
+    if (!this._ensurePlot()) return;
     if (
       this.badTextCache &&
       (this.badTextCache =
@@ -130,7 +150,7 @@ class rGraph {
 
   draw(force = false) {
     if (
-      this.plot &&
+      (this.plot || this._owner) &&
       (force || !this.webuiView || theWebUI.activeView === this.webuiView) &&
       !this._animationRequestId
     ) {

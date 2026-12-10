@@ -1563,6 +1563,78 @@ rTorrentStub.prototype.logErrorMessages = function()
 		noty(this.faultString[i],"error");
 }
 
+if (typeof $ !== "undefined" && typeof $.ajaxTransport === "function")
+{
+	// Consume early-prefetched startup resources (getsettings.php, getplugins.php,
+	// and initial httprpc mode=list) once.
+	$.ajaxTransport("+json +script", function(options)
+	{
+		const early = window.__earlyFetch;
+		if (!early || !options.async)
+			return;
+		const baseUrl = options.url.split("?")[0];
+		let promise = null;
+		if (options.type === "GET" && early[baseUrl]) {
+			promise = early[baseUrl];
+			delete early[baseUrl];
+		} else if (options.type === "POST" && options.dataType === "json") {
+			if (baseUrl === "plugins/httprpc/action.php" && typeof options.data === "string" &&
+				options.data.indexOf("mode=list") === 0 && options.data.indexOf("&cid=") === -1) {
+				try {
+					sessionStorage.setItem("rutorrent_list_body", options.data);
+					localStorage.setItem("rutorrent_list_body", options.data);
+				} catch (e) {}
+			}
+			const key = "POST:" + baseUrl;
+			const entry = early[key];
+			if (entry) {
+				delete early[key];
+				if (entry.body === options.data) {
+					promise = entry.promise || entry.rawText.then(function(r) {
+						if (!r)
+							return { ok: false, status: 0, statusText: "error", hdrs: "" };
+						if (!r.ok)
+							return r;
+						try {
+							return { ok: true, status: r.status, statusText: r.statusText, json: JSON.parse(r.text), hdrs: r.hdrs };
+						} catch (e) {
+							return { ok: false, status: r.status, statusText: "parsererror", parsererror: true, hdrs: r.hdrs };
+						}
+					});
+				} else if (entry.abort) {
+					try { entry.abort.abort(); } catch (e) {}
+				}
+			}
+		}
+		if (!promise)
+			return;
+		let aborted = false;
+		return {
+			send: function(_headers, complete)
+			{
+				promise.then(function(r)
+				{
+					if (aborted) return;
+					if (r.parsererror) {
+						complete(r.status, "parsererror", {}, r.hdrs);
+					} else if (!r.ok) {
+						complete(r.status, r.statusText, { text: r.text || "" }, r.hdrs);
+					} else if ("json" in r) {
+						complete(r.status, r.statusText, { json: r.json }, r.hdrs);
+					} else {
+						complete(r.status, r.statusText, { text: r.text || "" }, r.hdrs);
+					}
+				}, function()
+				{
+					if (!aborted) complete(0, "error");
+				});
+			},
+			abort: function() { aborted = true; }
+		};
+	});
+
+}
+
 function Ajax(URI, isASync, onComplete, onTimeout, onError, reqTimeout, partialData)
 {
 	var stub = URI instanceof rTorrentStub ? URI : new rTorrentStub(URI);

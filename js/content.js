@@ -63,109 +63,53 @@ function makeContent() {
 		};
 	};
 
-	const paddContent = $("<div>").addClass("cont").append(
-		$("<fieldset>").append(
-			$("<legend>").text(theUILang.peerAddLabel),
-			$("<div>").addClass("row").append(
-				$("<div>").addClass("col-12").append(
-					$("<input>").attr({type:"text", id:"peerIP", placeholder:"my.friend.addr:6881"}),
-				),
-			),
-		),
+	const e = escapeHTML;
+	const makeFrag = (html) => {
+		const tpl = document.createElement("template");
+		tpl.innerHTML = html;
+		return $(tpl.content);
+	};
+
+	theDialogManager.registerLazy("padd", () => {
+		const paddFrag = makeFrag(
+			`<div class="cont"><fieldset><legend>${e(theUILang.peerAddLabel)}</legend>` +
+			`<div class="row"><div class="col-12"><input type="text" id="peerIP" placeholder="my.friend.addr:6881"></div></div></fieldset></div>` +
+			`<div class="buttons-list"><button type="button" class="OK">${e(theUILang.ok)}</button><button type="button" class="Cancel">${e(theUILang.Cancel)}</button></div>`
+		);
+		theDialogManager.make("padd", theUILang.peerAdd, paddFrag, true);
+		$("#padd .OK").on("click", () => {theWebUI.addNewPeer(); theDialogManager.hide('padd'); return false;});
+	});
+
+	const taddFrag = makeFrag(
+		`<div class="cont"><form action="addtorrent.php" id="addtorrent" method="post" enctype="multipart/form-data">` +
+		`<fieldset id="torrent_options"><legend>${e(theUILang.Torrent_options)}</legend>` +
+		`<div class="row"><div class="d-none col-md-3 d-md-flex justify-content-end"><label for="dir_edit">${e(theUILang.Base_directory + ": ")}</label></div>` +
+		`<div class="col-md-9"><input type="text" id="dir_edit" name="dir_edit" placeholder="${e(theUILang.Base_directory)}" class="flex-grow-1"></div></div>` +
+		`<div class="row"><div class="col-md-9 offset-md-3 d-flex flex-column align-items-start">` +
+		[
+			["not_add_path", theUILang.Dont_add_tname],
+			["torrents_start_stopped", theUILang.Dnt_start_down_auto],
+			["fast_resume", theUILang.doFastResume],
+			["randomize_hash", theUILang.doRandomizeHash],
+		].map(([id, label]) => `<div id="${id}_option" class="d-flex"><input type="checkbox" name="${id}" id="${id}"><label for="${id}">${e(label)}</label></div>`).join('') +
+		`</div></div>` +
+		`<div class="row"><div class="d-none col-md-3 d-md-flex justify-content-end"><label for="tadd_label">${e(theUILang.Label + ": ")}</label></div>` +
+		`<div class="col-md-7"><input type="text" id="tadd_label" name="tadd_label" placeholder="${e(theUILang.Label)}" class="flex-grow-1"><select id="tadd_label_select" class="flex-grow-1"></select></div>` +
+		`<div class="col-md-2"><button type="button" id="tadd-return-select" name="tadd-return-select">${e(theUILang.Return_select_label)}</button></div></div></fieldset>` +
+		`<fieldset><legend>${e(theUILang.Add_from_file)}</legend><div class="row">` +
+		`<div class="d-none col-md-3 d-md-flex justify-content-end"><label for="torrent_file">${e(theUILang.Torrent_file + ": ")}</label></div>` +
+		`<div class="col-md-6"><input type="file" multiple="multiple" name="torrent_file[]" id="torrent_file" accept=".torrent" class="flex-shrink-1"></div>` +
+		`<div class="col-md-3"><input type="submit" id="add_button" value="${e(theUILang.add_button)}" class="Button" disabled></div>` +
+		`</div></fieldset></form>` +
+		`<form action="addtorrent.php" id="addtorrenturl" method="post"><fieldset><legend>${e(theUILang.Add_from_URL)}</legend><div class="row">` +
+		`<div class="d-none col-md-3 d-md-flex justify-content-end"><label for="url">${e(theUILang.Torrent_URL + ": ")}</label></div>` +
+		`<div class="col-md-6"><textarea id="url" name="url" placeholder="${e(theUILang.Torrent_URL_multiline)}" rows="4" class="flex-grow-1"></textarea></div>` +
+		`<div class="col-md-3"><input type="submit" id="add_url" value="${e(theUILang.add_url)}" class="Button" disabled></div>` +
+		`</div></fieldset></form></div>`
 	);
-	const paddButtons = $("<div>").addClass("buttons-list").append(
-		$("<button>").attr({type:"button"}).addClass("OK").on("click", () => {theWebUI.addNewPeer(); theDialogManager.hide('padd'); return false;}).text(theUILang.ok),
-		$("<button>").attr({type:"button"}).addClass("Cancel").text(theUILang.Cancel),
-	);
-	theDialogManager.make("padd",theUILang.peerAdd,
-		[paddContent, paddButtons],
-		true,
-	);
-	theDialogManager.make("tadd",theUILang.torrent_add,
-		$("<div>").addClass("cont").append(
-			$("<form>").attr(
-				{action: "addtorrent.php", id: "addtorrent", method: "post", enctype: "multipart/form-data"}
-			).append(
-				$("<fieldset>").attr({id: "torrent_options"}).append(
-					$("<legend>").text(theUILang.Torrent_options),
-					$("<div>").addClass("row").append(
-						$("<div>").addClass("d-none col-md-3 d-md-flex justify-content-end").append(
-							$("<label>").attr({for: "dir_edit"}).text(theUILang.Base_directory + ": "),
-						),
-						$("<div>").addClass("col-md-9").append(
-							$("<input>").attr(
-								{type: "text", id: "dir_edit", name: "dir_edit", placeholder: theUILang.Base_directory}
-							).addClass("flex-grow-1"),
-						),
-					),
-					$("<div>").addClass("row").append(
-						$("<div>").addClass("col-md-9 offset-md-3 d-flex flex-column align-items-start").append(
-							...[
-								["not_add_path", theUILang.Dont_add_tname],
-								["torrents_start_stopped", theUILang.Dnt_start_down_auto],
-								["fast_resume", theUILang.doFastResume],
-								["randomize_hash", theUILang.doRandomizeHash],
-							].map(([id, label]) => $("<div>").attr({id: id + "_option"}).addClass("d-flex").append(
-									$("<input>").attr({type: "checkbox", name: id, id: id}),
-									$("<label>").attr({for: id}).text(label),
-								)
-							),
-						)
-					),
-					$("<div>").addClass("row").append(
-						$("<div>").addClass("d-none col-md-3 d-md-flex justify-content-end").append(
-							$("<label>").attr({for: "tadd_label"}).text(theUILang.Label + ": "),
-						),
-						$("<div>").addClass("col-md-7").append(
-							$("<input>").attr({type: "text", id: "tadd_label", name: "tadd_label", placeholder: theUILang.Label}).addClass("flex-grow-1"),
-							$("<select>").attr({id: "tadd_label_select"}).addClass("flex-grow-1"),
-						),
-						$("<div>").addClass("col-md-2").append(
-							$("<button>").attr({type: "button", id: "tadd-return-select", name: "tadd-return-select"}).text(theUILang.Return_select_label),
-						),
-					),
-				),
-				$("<fieldset>").append(
-					$("<legend>").text(theUILang.Add_from_file),
-					$("<div>").addClass("row").append(
-						$("<div>").addClass("d-none col-md-3 d-md-flex justify-content-end").append(
-							$("<label>").attr({for: "torrent_file"}).text(theUILang.Torrent_file + ": "),
-						),
-						$("<div>").addClass("col-md-6").append(
-							$("<input>")
-								.attr({type: "file", multiple: "multiple", name: "torrent_file[]", id: "torrent_file", accept: ".torrent"})
-								.on("change", (ev) => {$("#add_button").prop("disabled", ev.target.files.length === 0);})
-								.addClass("flex-shrink-1"),
-						),
-						$("<div>").addClass("col-md-3").append(
-							$("<input>").val(theUILang.add_button).attr({type: "submit", id: "add_button"}).addClass("Button").prop("disabled", true),
-						),
-					),
-				),
-			),
-			$("<form>").attr(
-				{action: "addtorrent.php", id: "addtorrenturl", method: "post"}
-			).append(
-				$("<fieldset>").append(
-					$("<legend>").text(theUILang.Add_from_URL),
-					$("<div>").addClass("row").append(
-						$("<div>").addClass("d-none col-md-3 d-md-flex justify-content-end").append(
-							$("<label>").attr({for: "url"}).text(theUILang.Torrent_URL + ": "),
-						),
-						$("<div>").addClass("col-md-6").append(
-							$("<textarea>")
-								.attr({id: "url", name: "url", placeholder: theUILang.Torrent_URL_multiline, rows: 4})
-								.on("input", (ev) => {$('#add_url').prop('disabled', ev.target.value.trim() === '');})
-								.addClass("flex-grow-1"),
-						),
-						$("<div>").addClass("col-md-3").append(
-							$("<input>").val(theUILang.add_url).attr({type: "submit", id: "add_url"}).addClass("Button").prop("disabled", true),
-						),
-					),
-				),
-			),
-		),
-  );
+	theDialogManager.make("tadd", theUILang.torrent_add, taddFrag);
+	$("#torrent_file").on("change", (ev) => {$("#add_button").prop("disabled", ev.target.files.length === 0);});
+	$("#url").on("input", (ev) => {$('#add_url').prop('disabled', ev.target.value.trim() === '');});
 
 	$("#tadd_label_select").on('change', function(e) {
 		const index = this.selectedIndex;
@@ -263,145 +207,94 @@ function makeContent() {
 	   	return sendAddRequest(this, addTorrentFinished("#url", "#add_url", () => $("#url").val().trim() === ""));
 	});
 
-	const dlgPropsContent = $("<div>").addClass("cont").append(
-		$("<fieldset>").append(
-			$("<legend>").text(theUILang.Bandwidth_sett),
-			$("<div>").addClass("row").append(
-				...[
-					["prop-ulslots", theUILang.Number_ul_slots],
-					["prop-peers_min", theUILang.Number_Peers_min],
-					["prop-peers_max", theUILang.Number_Peers_max],
-					["prop-tracker_numwant", theUILang.Tracker_Numwant],
-				].flatMap(([id, text]) => [
-					$("<div>").addClass("col-12 col-md-6").append(
-						$("<label>").attr({for:id}).text(text + ": "),
-					),
-					$("<div>").addClass("col-12 col-md-6").append(
-						$("<input>").attr({type:"text", id:id,})
-					),
-				]),
-				...[
-					["prop-pex", theUILang.Peer_ex],
-					["prop-superseed", theUILang.SuperSeed],
-				].map(([id, text]) => $("<div>").addClass("col-12 col-md-6").append(
-					$("<input>").attr({type:"checkbox", id:id}),
-					$("<label>").attr({for:id, id:`lbl_${id}`}).text(text),
-				)),
-			),
-		),
-	);
-	const dlgPropsButtons = $("<div>").addClass("buttons-list").append(
-		$("<button>").attr({type:"button"}).addClass("OK").on("click", () => {theWebUI.setProperties(); return false;}).text(theUILang.ok),
-		$("<button>").attr({type:"button"}).addClass("Cancel").text(theUILang.Cancel),
-	);
-	theDialogManager.make("dlgProps", theUILang.Torrent_properties,
-		[dlgPropsContent, dlgPropsButtons],
-		true,
-	);
-	theDialogManager.make("dlgHelp", theUILang.Help,
-		$("<div>").addClass("py-2 container-fluid").append(
-			$("<div>").addClass("row").append(
-				...[
-					["F1", theUILang.This_screen,],
-					["Ctrl-F1", theUILang.About_program, 'theDialogManager.toggle("dlgAbout"); return(false);'],
-					["F4", theUILang.Toggle_menu, "theWebUI.toggleMenu(); return(false);"],
-					["F6", theUILang.Toggle_details, "theWebUI.toggleDetails(); return(false);"],
-					["F7", theUILang.Toggle_categories, "theWebUI.toggleCategories(); return(false);"],
-					["Ctrl-O", theUILang.torrent_add, "theWebUI.showAdd(); return(false);"],
-					["Ctrl-P", theUILang.ruTorrent_settings, "theWebUI.showSettings(); return(false);"],
-					["Ctrl-F", theUILang.Quick_search,],
-					["Del", theUILang.Delete_current_torrents,],
-					["Ctrl-A", theUILang.Select_all,],
-					["Ctrl-Z", theUILang.Deselect_all,],
-				].flatMap(([keyboard, text, action]) => [
-					$("<div>").addClass("col-4").append(
-						$("<span>").addClass("fw-bold").text(keyboard),
-					),
-					$("<div>").addClass("col-8").append(
-						action ?
-						$("<a>").attr({href:"#", onclick:action}).text(text) :
-						$("<span>").text(text)
-					),
-				]),
-			),
-		),
-	);
-	theDialogManager.make("dlgAbout", "ruTorrent v" + theWebUI.version,
-		$("<div>").addClass("py-2 container-fluid").append(
-			$("<div>").addClass("row").append(
-				$("<div>").addClass("col-12 pb-3").append(
-					$("<strong>").text(theUILang.Developers + ": "),
-				),
-				$("<div>").addClass("col-11 offset-1").append(
-					$("<span>").text(theUILang.Original_webui + ": "),
-				),
-				$("<div>").addClass("col-10 offset-2").append(
-					$("<span>").text("Carsten Niebuhr (Directrix)"),
-				),
-				$("<div>").addClass("col-11 offset-1").append(
-					$("<span>").text(theUILang.rTorrent_adaption + ": "),
-				),
-				$("<div>").addClass("col-10 offset-2").append(
-					$("<span>").text("Moskalets Alexander ("),
-					$("<a>").attr({href:"mailto:novik65@gmail.com"}).text("Novik"),
-					$("<span>").text(")")
-				),
-				$("<div>").addClass("pt-3 col-12").append(
-					$("<strong>").text(theUILang.Check_new_version),
-					$("<span>").html("&nbsp;"),
-					$("<a>").attr({href:"https://github.com/Novik/ruTorrent", target:"_blank"}).text(theUILang.here),
-				),
-			),
-		),
-	);
-
-	const dlgLabelContent = $("<div>").addClass("cont").append(
-		$("<div>").addClass("row").append(
-			$("<div>").addClass("col-12").append(
-				$("<label>").attr({for:"txtLabel"}).text(theUILang.Enter_label_prom + ": "),
-			),
-			$("<div>").addClass("col-12").append(
-				$("<input>").attr({type:"text", id:"txtLabel"}),
-			),
-		),
-	);
-	const dlgLabelButtons = $("<div>").addClass("buttons-list").append(
-		$("<button>").attr({type:"button"}).addClass("OK").on("click", () => {theWebUI.createLabel(); theDialogManager.hide('dlgLabel'); return false;}).text(theUILang.ok),
-		$("<button>").attr({type:"button"}).addClass("Cancel").text(theUILang.Cancel),
-	);
-	theDialogManager.make("dlgLabel", theUILang.enterLabel,
-		[dlgLabelContent, dlgLabelButtons],
-		true,
-	);
-	theDialogManager.setHandler('dlgLabel', 'afterShow', function() {
-		setTimeout(function() {
-			$("#txtLabel").off('focus').on('focus',function() {
-				$(this).select();
-			}).trigger('focus');
-		}, 0);
-	});
-	theDialogManager.make("yesnoDlg","",
+	const dlgPropsFrag = makeFrag(
+		`<div class="cont"><fieldset><legend>${e(theUILang.Bandwidth_sett)}</legend><div class="row">` +
 		[
-			$("<div>").attr({id:"yesnoDlg-content"}).addClass("cont"),
-			$("<div>").attr({id:"yesnoDlg-buttons"}).addClass("buttons-list").append(
-				$("<button>").attr({type:"button", id:"yesnoOK"}).addClass("OK").text(theUILang.ok),
-				$("<button>").attr({type:"button", id:"yesnoCancel"}).addClass("Cancel").text(theUILang.Cancel),
-			),
-		],
-		true,
+			["prop-ulslots", theUILang.Number_ul_slots],
+			["prop-peers_min", theUILang.Number_Peers_min],
+			["prop-peers_max", theUILang.Number_Peers_max],
+			["prop-tracker_numwant", theUILang.Tracker_Numwant],
+		].map(([id, text]) =>
+			`<div class="col-12 col-md-6"><label for="${id}">${e(text + ": ")}</label></div>` +
+			`<div class="col-12 col-md-6"><input type="text" id="${id}"></div>`
+		).join('') +
+		[
+			["prop-pex", theUILang.Peer_ex],
+			["prop-superseed", theUILang.SuperSeed],
+		].map(([id, text]) =>
+			`<div class="col-12 col-md-6"><input type="checkbox" id="${id}"><label for="${id}" id="lbl_${id}">${e(text)}</label></div>`
+		).join('') +
+		`</div></fieldset></div>` +
+		`<div class="buttons-list"><button type="button" class="OK">${e(theUILang.ok)}</button><button type="button" class="Cancel">${e(theUILang.Cancel)}</button></div>`
 	);
+	theDialogManager.make("dlgProps", theUILang.Torrent_properties, dlgPropsFrag, true);
+	$("#dlgProps .OK").on("click", () => {theWebUI.setProperties(); return false;});
 
-	theDialogManager.make("stg",theUILang.ruTorrent_settings,
-		$("<div>").attr({id: "stg_c"}).addClass("cont").append(
-			$("<div>").addClass("lm list-group"),
-			$("<div>").attr({id: "stg-pages"}).addClass("tab-content").append(
-				$("<div>").attr({id: "st_btns"}).addClass("buttons-list").append(
-					$("<button>").text(theUILang.ok).on("click", () => {theDialogManager.hide('stg'); theWebUI.setSettings(); return false;}),
-					$("<button>").text(theUILang.Cancel).addClass("Cancel"),
-				),
-			),
-		),
-	);
+	theDialogManager.registerLazy("dlgHelp", () => {
+		theDialogManager.make("dlgHelp", theUILang.Help, makeFrag(
+			`<div class="py-2 container-fluid"><div class="row">` +
+			[
+				["F1", theUILang.This_screen],
+				["Ctrl-F1", theUILang.About_program, 'theDialogManager.toggle("dlgAbout"); return(false);'],
+				["F4", theUILang.Toggle_menu, "theWebUI.toggleMenu(); return(false);"],
+				["F6", theUILang.Toggle_details, "theWebUI.toggleDetails(); return(false);"],
+				["F7", theUILang.Toggle_categories, "theWebUI.toggleCategories(); return(false);"],
+				["Ctrl-O", theUILang.torrent_add, "theWebUI.showAdd(); return(false);"],
+				["Ctrl-P", theUILang.ruTorrent_settings, "theWebUI.showSettings(); return(false);"],
+				["Ctrl-F", theUILang.Quick_search],
+				["Del", theUILang.Delete_current_torrents],
+				["Ctrl-A", theUILang.Select_all],
+				["Ctrl-Z", theUILang.Deselect_all],
+			].map(([keyboard, text, action]) =>
+				`<div class="col-4"><span class="fw-bold">${e(keyboard)}</span></div>` +
+				`<div class="col-8">${action ? `<a href="#" onclick="${e(action)}">${e(text)}</a>` : `<span>${e(text)}</span>`}</div>`
+			).join('') +
+			`</div></div>`
+		));
+	});
+
+	theDialogManager.registerLazy("dlgAbout", () => {
+		theDialogManager.make("dlgAbout", "ruTorrent v" + theWebUI.version, makeFrag(
+			`<div class="py-2 container-fluid"><div class="row">` +
+			`<div class="col-12 pb-3"><strong>${e(theUILang.Developers + ": ")}</strong></div>` +
+			`<div class="col-11 offset-1"><span>${e(theUILang.Original_webui + ": ")}</span></div>` +
+			`<div class="col-10 offset-2"><span>Carsten Niebuhr (Directrix)</span></div>` +
+			`<div class="col-11 offset-1"><span>${e(theUILang.rTorrent_adaption + ": ")}</span></div>` +
+			`<div class="col-10 offset-2"><span>Moskalets Alexander (</span><a href="mailto:novik65@gmail.com">Novik</a><span>)</span></div>` +
+			`<div class="pt-3 col-12"><strong>${e(theUILang.Check_new_version)}</strong><span>&nbsp;</span><a href="https://github.com/Novik/ruTorrent" target="_blank">${e(theUILang.here)}</a></div>` +
+			`</div></div>`
+		));
+	});
+
+	theDialogManager.registerLazy("dlgLabel", () => {
+		theDialogManager.make("dlgLabel", theUILang.enterLabel, makeFrag(
+			`<div class="cont"><div class="row"><div class="col-12"><label for="txtLabel">${e(theUILang.Enter_label_prom + ": ")}</label></div>` +
+			`<div class="col-12"><input type="text" id="txtLabel"></div></div></div>` +
+			`<div class="buttons-list"><button type="button" class="OK">${e(theUILang.ok)}</button><button type="button" class="Cancel">${e(theUILang.Cancel)}</button></div>`
+		), true);
+		$("#dlgLabel .OK").on("click", () => {theWebUI.createLabel(); theDialogManager.hide('dlgLabel'); return false;});
+		theDialogManager.setHandler('dlgLabel', 'afterShow', function() {
+			setTimeout(function() {
+				$("#txtLabel").off('focus').on('focus',function() {
+					$(this).select();
+				}).trigger('focus');
+			}, 0);
+		});
+	});
+
+	theDialogManager.registerLazy("yesnoDlg", () => {
+		theDialogManager.make("yesnoDlg", "", makeFrag(
+			`<div id="yesnoDlg-content" class="cont"></div>` +
+			`<div id="yesnoDlg-buttons" class="buttons-list"><button type="button" id="yesnoOK" class="OK">${e(theUILang.ok)}</button><button type="button" id="yesnoCancel" class="Cancel">${e(theUILang.Cancel)}</button></div>`
+		), true);
+	});
+
+	theDialogManager.make("stg", theUILang.ruTorrent_settings, makeFrag(
+		`<div id="stg_c" class="cont"><div class="lm list-group"></div><div id="stg-pages" class="tab-content">` +
+		`<div id="st_btns" class="buttons-list"><button class="OK-stg">${e(theUILang.ok)}</button><button class="Cancel">${e(theUILang.Cancel)}</button></div>` +
+		`</div></div>`
+	));
+	$("#st_btns .OK-stg").removeClass("OK-stg").on("click", () => {theDialogManager.hide('stg'); theWebUI.setSettings(); return false;});
 
 	theOptionsWindow.init();
 }

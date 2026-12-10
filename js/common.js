@@ -29,32 +29,52 @@ $.extend($.support,
 	touchPrimary: window.matchMedia("(hover: none) and (pointer: coarse)").matches
 });
 
-$(document).ready(function()
+(function()
 {
-	var i = document.createElement('p');
-	i.style.width = '100%';
-        i.style.height = '200px';
-        var o = document.createElement('div');
-	o.style.position = 'absolute';
-	o.style.top = '0px';
-	o.style.left = '0px';
-	o.style.visibility = 'hidden';
-	o.style.width = '200px';
-	o.style.height = '150px';
-	o.style.overflow = 'hidden';
-	o.appendChild(i);
-	document.body.appendChild(o);
-	var w1 = i.offsetWidth;
-	var h1 = i.offsetHeight;
-	o.style.overflow = 'scroll';
-	var w2 = i.offsetWidth;
-	var h2 = i.offsetHeight;
-	if (w1 == w2) w2 = o.clientWidth;
-	if (h1 == h2) h2 = o.clientWidth;
-	document.body.removeChild(o);
-	window.scrollbarWidth = w1-w2;
-	window.scrollbarHeight = h1-h2;
-});
+	var measured = false;
+	var sbWidth = 0;
+	var sbHeight = 0;
+	function measureScrollbars()
+	{
+		if (measured || !document.body) return;
+		measured = true;
+		var i = document.createElement('p');
+		i.style.width = '100%';
+		i.style.height = '200px';
+		var o = document.createElement('div');
+		o.style.position = 'absolute';
+		o.style.top = '0px';
+		o.style.left = '0px';
+		o.style.visibility = 'hidden';
+		o.style.width = '200px';
+		o.style.height = '150px';
+		o.style.overflow = 'hidden';
+		o.appendChild(i);
+		document.body.appendChild(o);
+		var w1 = i.offsetWidth;
+		var h1 = i.offsetHeight;
+		o.style.overflow = 'scroll';
+		var w2 = i.offsetWidth;
+		var h2 = i.offsetHeight;
+		if (w1 == w2) w2 = o.clientWidth;
+		if (h1 == h2) h2 = o.clientWidth;
+		document.body.removeChild(o);
+		sbWidth = w1 - w2;
+		sbHeight = h1 - h2;
+	}
+	Object.defineProperties(window, {
+		scrollbarWidth: {
+			configurable: true,
+			get: function() { measureScrollbars(); return sbWidth; },
+			set: function(v) { measured = true; sbWidth = v; }
+		},
+		scrollbarHeight: {
+			configurable: true,
+			get: function() { measureScrollbars(); return sbHeight; },
+			set: function(v) { measured = true; sbHeight = v; }
+		}
+	});
+})();
 
 if(browser.isKonqueror)
 {
@@ -334,6 +354,8 @@ function askYesNo(title, content, funcYesName) {
 		console.warn("Confirmation action must be a function, not a string: " + funcYesName);
 		return;
 	}
+	if (theDialogManager.ensure)
+		theDialogManager.ensure("yesnoDlg");
 	$("#yesnoDlg-header").text(title);
 	$("#yesnoDlg-content").text(content);
 	$("#yesnoOK").off('click').on('click', () => {
@@ -1679,8 +1701,20 @@ var theBTClientVersion =
 	}
 };
 
+var _cssRuleCache = null;
+var _cssRuleSheetCount = -1;
+
 function getCSSRule( selectorText )
 {
+	const sheetCount = document.styleSheets.length;
+	if (sheetCount !== _cssRuleSheetCount) {
+		_cssRuleCache = Object.create(null);
+		_cssRuleSheetCount = sheetCount;
+	}
+	var selectorText1 = selectorText.toLowerCase();
+	if (selectorText1 in _cssRuleCache)
+		return _cssRuleCache[selectorText1];
+
 	function getRulesArray(i)
 	{
 		var crossrule = null;
@@ -1694,9 +1728,8 @@ function getCSSRule( selectorText )
 		return(crossrule);
 	}
 
-	var selectorText1 = selectorText.toLowerCase();
 	var selectorText2 = selectorText1.replace('.','\\.');
-	for( var j=document.styleSheets.length-1; j>=0; j-- )
+	for( var j=sheetCount-1; j>=0; j-- )
 	{
 		var rules = getRulesArray(j);
 		for( var i=0; rules && i<rules.length; i++ )
@@ -1704,11 +1737,14 @@ function getCSSRule( selectorText )
 			if(rules[i].selectorText)
 			{
 				var lo = rules[i].selectorText.toLowerCase();
-				if((lo==selectorText1) || (lo==selectorText2))
+				if((lo==selectorText1) || (lo==selectorText2)) {
+					_cssRuleCache[selectorText1] = rules[i];
 					return(rules[i]);
+				}
 			}
 		}
 	}
+	_cssRuleCache[selectorText1] = null;
 	return(null);
 }
 
@@ -1949,9 +1985,9 @@ if (!window.requestIdleCallback) {
 }
 
 // Caveat: doesn't work with Internet Explorer.
-(function setBrowserTimezoneCookie()
+setTimeout(function setBrowserTimezoneCookie()
 {
 	try {
-		document.cookie = "browser_timezone="+Intl.DateTimeFormat().resolvedOptions().timeZone
+		document.cookie = "browser_timezone="+Intl.DateTimeFormat().resolvedOptions().timeZone;
 	} catch(e) {}
-}).apply();
+}, 3000);
