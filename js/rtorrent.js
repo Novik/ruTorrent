@@ -1590,17 +1590,7 @@ if (typeof $ !== "undefined" && typeof $.ajaxTransport === "function")
 			if (entry) {
 				delete early[key];
 				if (entry.body === options.data) {
-					promise = entry.promise || entry.rawText.then(function(r) {
-						if (!r)
-							return { ok: false, status: 0, statusText: "error", hdrs: "" };
-						if (!r.ok)
-							return r;
-						try {
-							return { ok: true, status: r.status, statusText: r.statusText, json: JSON.parse(r.text), hdrs: r.hdrs };
-						} catch (e) {
-							return { ok: false, status: r.status, statusText: "parsererror", parsererror: true, hdrs: r.hdrs };
-						}
-					});
+					promise = entry.promise || entry.rawText;
 				} else if (entry.abort) {
 					try { entry.abort.abort(); } catch (e) {}
 				}
@@ -1615,8 +1605,8 @@ if (typeof $ !== "undefined" && typeof $.ajaxTransport === "function")
 				promise.then(function(r)
 				{
 					if (aborted) return;
-					if (r.parsererror) {
-						complete(r.status, "parsererror", {}, r.hdrs);
+					if (!r) {
+						complete(0, "error");
 					} else if (!r.ok) {
 						complete(r.status, r.statusText, { text: r.text || "" }, r.hdrs);
 					} else if ("json" in r) {

@@ -1985,9 +1985,9 @@ if (!window.requestIdleCallback) {
 }
 
 // Caveat: doesn't work with Internet Explorer.
-setTimeout(function setBrowserTimezoneCookie()
+(function setBrowserTimezoneCookie()
 {
 	try {
 		document.cookie = "browser_timezone="+Intl.DateTimeFormat().resolvedOptions().timeZone;
 	} catch(e) {}
-}, 3000);
+})();

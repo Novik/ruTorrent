@@ -24,61 +24,51 @@
 
 		<script>
 			(function() {
+				try {
+					document.cookie = "browser_timezone=" + Intl.DateTimeFormat().resolvedOptions().timeZone;
+				} catch (e) {}
 				if (typeof fetch !== "function") return;
 				var safeUrl = function(u) {
 					try { var a = new URL(u, document.baseURI); a.username = ""; a.password = ""; return a.href; }
 					catch (e) { return u; }
 				};
-				var listBody = "mode=list";
+				var listBody = null;
 				try {
-					listBody = sessionStorage.getItem("rutorrent_list_body") || localStorage.getItem("rutorrent_list_body") || "mode=list";
+					listBody = sessionStorage.getItem("rutorrent_list_body") || localStorage.getItem("rutorrent_list_body") || null;
 				} catch (e) {}
 				var readHeaders = function(res) {
 					var hdrs = "";
 					res.headers.forEach(function(val, key) { hdrs += key + ": " + val + "\r\n"; });
 					return hdrs;
 				};
-				var fetchJson = function(p) {
+				var fetchText = function(p) {
 					return p.then(function(res) {
-						var hdrs = readHeaders(res);
-						if (!res.ok) {
-							return res.text().then(function(txt) {
-								return { ok: false, status: res.status, statusText: res.statusText || "error", text: txt, hdrs: hdrs };
-							});
-						}
-						return res.json().then(function(json) {
-							return { ok: true, status: res.status, statusText: res.statusText || "OK", json: json, hdrs: hdrs };
-						}, function() {
-							return { ok: false, status: res.status, statusText: "parsererror", parsererror: true, hdrs: hdrs };
-						});
-					});
-				};
-				var listAbort = typeof AbortController === "function" ? new AbortController() : null;
-				window.__earlyFetch = {
-					"php/getsettings.php": fetchJson(fetch(safeUrl("php/getsettings.php"), { credentials: "same-origin", cache: "no-store" })),
-					"php/getplugins.php": fetch(safeUrl("php/getplugins.php"), { credentials: "same-origin" }).then(function(res) {
 						var hdrs = readHeaders(res);
 						return res.text().then(function(txt) {
 							return { ok: res.ok, status: res.status, statusText: res.statusText || (res.ok ? "OK" : "error"), text: txt, hdrs: hdrs };
 						});
-					}),
-					"POST:plugins/httprpc/action.php": {
+					}).catch(function() { return null; });
+				};
+				var xhrHeaders = { "X-Requested-With": "XMLHttpRequest" };
+				var early = {
+					"php/getsettings.php": fetchText(fetch(safeUrl("php/getsettings.php"), { credentials: "same-origin", cache: "no-store", headers: xhrHeaders })),
+					"php/getplugins.php": fetchText(fetch(safeUrl("php/getplugins.php"), { credentials: "same-origin", headers: xhrHeaders })),
+				};
+				if (listBody) {
+					var listAbort = typeof AbortController === "function" ? new AbortController() : null;
+					early["POST:plugins/httprpc/action.php"] = {
 						body: listBody,
 						abort: listAbort,
-						rawText: fetch(safeUrl("plugins/httprpc/action.php"), {
+						rawText: fetchText(fetch(safeUrl("plugins/httprpc/action.php"), {
 							method: "POST",
 							credentials: "same-origin",
-							headers: { "Content-Type": "application/x-www-form-urlencoded" },
+							headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "XMLHttpRequest" },
 							body: listBody,
 							signal: listAbort ? listAbort.signal : undefined,
-						}).then(function(res) {
-							var hdrs = readHeaders(res);
-							return res.text().then(function(txt) {
-								return { ok: res.ok, status: res.status, statusText: res.statusText || (res.ok ? "OK" : "error"), text: txt, hdrs: hdrs };
-							});
-						}).catch(function() { return null; }),
-					},
-				};
+						})),
+					};
+				}
+				window.__earlyFetch = early;
 			})();
 		</script>
 		<style id="critical-layout">
@@ -121,6 +111,7 @@
 		<link rel="modulepreload" href="./js/category-list.js" />
 		<link rel="modulepreload" href="./js/panel.js" />
 		<script type="text/javascript" src="./js/jquery.js?v=5328" defer fetchpriority="high"></script>
+		<script type="text/javascript" src="./js/jquery.flot.js?v=5328" defer></script>
 		<script type="text/javascript" src="./js/custom-elements.js?v=5328" defer fetchpriority="high"></script>
 		<script type="text/javascript" src="./lang/en.js?v=5328" defer fetchpriority="high"></script>
 		<script type="text/javascript" src="./lang/langs.js?v=5328" defer fetchpriority="high"></script>
@@ -135,6 +126,7 @@
 		<script type="text/javascript" src="./js/plugins.js?v=5328" defer fetchpriority="high"></script>
 		<script type="text/javascript" src="./js/rtorrent.js?v=5328" defer fetchpriority="high"></script>
 		<script type="text/javascript" src="./js/webui.js?v=5328" defer fetchpriority="high"></script>
+		<script type="text/javascript" src="./js/bootstrap.bundle.min.js?v=5328" defer></script>
 		<script type="module">
 			import * as bgModule from "./js/backgroundtask.js";
 			import * as catModule from "./js/category-list.js";

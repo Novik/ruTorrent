@@ -2821,8 +2821,6 @@ var theWebUI = {
 		for (const src of [
 			`./js/sanitize.js?v=${v}`,
 			`./js/sanitize.config.js?v=${v}`,
-			`./js/jquery.flot.js?v=${v}`,
-			`./js/bootstrap.bundle.min.js?v=${v}`,
 		]) {
 			const script = document.createElement("script");
 			script.src = src;

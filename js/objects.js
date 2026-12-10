@@ -172,6 +172,8 @@ var theDialogManager = {
 		});
 
 		this.items[id] = { beforeShow: null, afterShow: null, beforeHide: null, afterHide : null, _inited: false };
+		// Plugins (e.g. _getdir) read $("#id").data("dnd") as soon as the dialog exists.
+		obj.data("dnd", new DnD(id));
 		return(this);
 	},
 	_initOnFirstShow: function(id)
