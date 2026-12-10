@@ -65,7 +65,17 @@
 							headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "XMLHttpRequest" },
 							body: listBody,
 							signal: listAbort ? listAbort.signal : undefined,
-						})),
+						})).then(function(r) {
+							// A refused or missing endpoint (e.g. httprpc disabled) would be
+							// asked again on every load; forget the body until a list is sent there.
+							if (r && r.status >= 400 && r.status < 500) {
+								try {
+									sessionStorage.removeItem("rutorrent_list_body");
+									localStorage.removeItem("rutorrent_list_body");
+								} catch (e) {}
+							}
+							return r;
+						}),
 					};
 				}
 				window.__earlyFetch = early;
