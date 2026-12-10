@@ -15,20 +15,31 @@ plugin.parseDuration = function(value)
 	return match ? parseInt(match[1], 10) * plugin.highlightUnits[(match[2] || "d").toLowerCase()] : 0;
 };
 
+plugin._cachedHighlightSetting = undefined;
+plugin._cachedHighlightLimit = 0;
+
 plugin.highlightLimit = function()
 {
-	return plugin.parseDuration(theWebUI.settings[plugin.highlightSetting]);
+	const raw = theWebUI.settings[plugin.highlightSetting];
+	if (raw !== plugin._cachedHighlightSetting) {
+		plugin._cachedHighlightSetting = raw;
+		plugin._cachedHighlightLimit = plugin.parseDuration(raw);
+	}
+	return plugin._cachedHighlightLimit;
 };
 
 // A row attribute, never the class attribute: the table sets the former with
 // setAttribute, which would drop the "selected" class of a selected row. The
 // value stays defined so that the attribute is also reset when the highlight
 // no longer applies.
+plugin._highlightAttr0 = { [plugin.highlightAttr]: "0" };
+plugin._highlightAttr1 = { [plugin.highlightAttr]: "1" };
+
 plugin.torrentRowAttr = function(torrent)
 {
 	const limit = plugin.highlightLimit();
 	const seedingtime = torrent ? iv(torrent.seedingtime) : 0;
-	return { [plugin.highlightAttr]: (limit && (seedingtime >= limit)) ? "1" : "0" };
+	return (limit && (seedingtime >= limit)) ? plugin._highlightAttr1 : plugin._highlightAttr0;
 };
 
 // The core only saves a webui.* setting when its element exists, so the key
@@ -57,8 +68,18 @@ if(plugin.canChangeColumns())
 	plugin.setRowById = dxSTable.prototype.setRowById;
 	plugin.wrappedSetRowById = function(ids, sId, icon, attr)
 	{
-		if(this.prefix === "trt")
-			attr = $.extend({}, attr, plugin.torrentRowAttr(ids));
+		if(this.prefix === "trt") {
+			const hAttr = plugin.torrentRowAttr(ids);
+			if (!attr) {
+				attr = hAttr;
+			} else {
+				let hasOwn = false;
+				for (const k in attr) {
+					if (Object.prototype.hasOwnProperty.call(attr, k)) { hasOwn = true; break; }
+				}
+				attr = hasOwn ? Object.assign({}, attr, hAttr) : hAttr;
+			}
+		}
 		return plugin.setRowById.call(this, ids, sId, icon, attr);
 	};
 	dxSTable.prototype.setRowById = plugin.wrappedSetRowById;
