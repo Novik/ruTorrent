@@ -2326,6 +2326,8 @@ var theWebUI = {
 
 	newLabel: function()
 	{
+		if (theDialogManager.ensure)
+			theDialogManager.ensure("dlgLabel");
 		var table = this.getTable("trt");
 		var s = theUILang.newLabel;
 		if(table.selCount == 1)
@@ -2858,6 +2860,86 @@ var theWebUI = {
 		Ajax(this.url + qs, isASync, onComplite, null, onError || this.error, -1);
 	},
 
+	refreshUILangLabels: function()
+	{
+		if (typeof theTabs !== "undefined" && theTabs.tabs) {
+			theTabs.tabs.gcont = theUILang.General;
+			theTabs.tabs.FileList = theUILang.Files;
+			theTabs.tabs.TrackerList = theUILang.Trackers;
+			theTabs.tabs.PeerList = theUILang.Peers;
+			theTabs.tabs.Speed = theUILang.Speed;
+			theTabs.tabs.PluginList = theUILang.Plugins;
+			theTabs.tabs.lcont = theUILang.Logger;
+		}
+		const colMaps = {
+			trt: { name: "Name", status: "Status", size: "Size", done: "Done", downloaded: "Downloaded", uploaded: "Uploaded", ratio: "Ratio", dl: "DL", ul: "UL", eta: "ETA", label: "Label", peers: "Peers", seeds: "Seeds", priority: "Priority", created: "Created_on", remaining: "Remaining", save_path: "Save_path" },
+			fls: { name: "Name", size: "Size", done: "Done", priority: "Priority" },
+			trk: { name: "Name", type: "Type", enabled: "Enabled", group: "Group", seeds: "Seeds", peers: "Peers", downloaded: "scrapeDownloaded", last: "scrapeUpdate", interval: "trkInterval", private: "trkPrivate", status: "Status" },
+			prs: { name: "Address", version: "ClientVersion", flags: "Flags", done: "Done", downloaded: "Downloaded", uploaded: "Uploaded", dl: "DL", ul: "UL", peerdl: "PeerDL", peerdownloaded: "PeerDownloaded" },
+			plg: { name: "plgName", version: "plgVersion", status: "plgStatus", launch: "plgLaunch", author: "plgAuthor", descr: "plgDescr" },
+		};
+		for (const [tblName, map] of Object.entries(colMaps)) {
+			const tbl = this.tables[tblName];
+			if (!tbl) continue;
+			for (let i = 0; i < tbl.columns.length; i++) {
+				const key = map[tbl.columns[i].id];
+				if (key && key in theUILang)
+					tbl.columns[i].text = theUILang[key];
+			}
+		}
+	},
+
+	bootUI: function()
+	{
+		if (this._uiBooted) return;
+		this._uiBooted = true;
+		const boot = () => {
+			if (typeof GetActiveLanguage === "function" && GetActiveLanguage() !== "en")
+				theWebUI.refreshUILangLabels();
+			const modulesPromise = window.__rutorrentModules
+				? Promise.resolve(window.__rutorrentModules)
+				: Promise.all([
+					import('./backgroundtask.js'),
+					import('./category-list.js'),
+				]);
+			makeContent();
+			theContextMenu.init();
+			theTabs.init();
+			theStatusTip.init();
+			const finishInit = ([bgModule, catModule]) => {
+				theWebUI.taskAddTorrents = new bgModule.BackgroundTask();
+				theWebUI.categoryList = createCategoryList(catModule);
+				theWebUI.init();
+			};
+			if (window.__rutorrentModules) {
+				finishInit(window.__rutorrentModules);
+			} else {
+				modulesPromise.then(finishInit);
+			}
+		};
+		if (typeof GetActiveLanguage === "function" && GetActiveLanguage() !== "en" && window.__uiLangReady) {
+			window.__uiLangReady.then(boot);
+		} else {
+			boot();
+		}
+	},
+
+	loadDeferredScripts: function()
+	{
+		if (this._deferredScriptsLoaded) return;
+		this._deferredScriptsLoaded = true;
+		const v = this.version ? this.version.replace(/\./g, '') : '';
+		for (const src of [
+			`./js/sanitize.js?v=${v}`,
+			`./js/sanitize.config.js?v=${v}`,
+		]) {
+			const script = document.createElement("script");
+			script.src = src;
+			script.async = false;
+			document.head.appendChild(script);
+		}
+	},
+
 	show: function()
 	{
 		const cover = document.getElementById("cover");
@@ -2866,6 +2948,9 @@ var theWebUI = {
 			cover.style.display = "none";
 			if (!this._resizedOnce)
 				setTimeout(theWebUI.resize, 0);
+		}
+		if (!this._deferredScriptsLoaded && typeof document !== "undefined" && document.head) {
+			setTimeout(() => this.loadDeferredScripts(), 0);
 		}
 	},
 
@@ -2927,28 +3012,34 @@ var theWebUI = {
 function createCategoryList(catModule) {
 	const catList = $$('CatList');
 	const saveViewButton = $$('pview_save_view_button');
-	theDialogManager.make(
-		"dlgRenameView",
-		theUILang.RenameView,
-		[
-			$("<div>").addClass("cont").append(
-				$("<div>").addClass("row").append(
-					$("<div>").addClass("col-12").append(
-						$("<input>").attr({type:"text"}).on("focus", (ev) => ev.target.select()),
+	const makeRenameView = () => {
+		theDialogManager.make(
+			"dlgRenameView",
+			theUILang.RenameView,
+			[
+				$("<div>").addClass("cont").append(
+					$("<div>").addClass("row").append(
+						$("<div>").addClass("col-12").append(
+							$("<input>").attr({type:"text"}).on("focus", (ev) => ev.target.select()),
+						),
 					),
 				),
-			),
-			$("<div>").addClass("buttons-list").append(
-				$("<button>").val("confirm").on("click", () => {
-					const inputEl = $("#dlgRenameView input[type=text]");
-					categoryList.renameView(inputEl.data("view-id"), inputEl.val())
-					theDialogManager.hide('dlgRenameView');
-				}).text(theUILang.ok),
-				$("<button>").addClass("Cancel").text(theUILang.Cancel),
-			),
-		],
-		true,
-	);
+				$("<div>").addClass("buttons-list").append(
+					$("<button>").val("confirm").on("click", () => {
+						const inputEl = $("#dlgRenameView input[type=text]");
+						categoryList.renameView(inputEl.data("view-id"), inputEl.val())
+						theDialogManager.hide('dlgRenameView');
+					}).text(theUILang.ok),
+					$("<button>").addClass("Cancel").text(theUILang.Cancel),
+				),
+			],
+			true,
+		);
+	};
+	if (theDialogManager.registerLazy)
+		theDialogManager.registerLazy("dlgRenameView", makeRenameView);
+	else
+		makeRenameView();
 	const categoryList = new catModule.CategoryList({
 		panelAttribs: catList.panelAttribs,
 		panelLabelAttribs: catList.panelLabelAttribs,
@@ -3110,18 +3201,12 @@ var theStatusTip =
 	}
 };
 
+window.__bootWebUI = function()
+{
+	theWebUI.bootUI();
+};
+
 $(document).ready(function()
 {
-	makeContent();
-	theContextMenu.init();
-	theTabs.init();
-	theStatusTip.init();
-	Promise.all([
-		import('./backgroundtask.js'),
-		import('./category-list.js'),
-	]).then(([bgModule, catModule]) => {
-		theWebUI.taskAddTorrents = new bgModule.BackgroundTask();
-		theWebUI.categoryList = createCategoryList(catModule);
-		theWebUI.init();
-	});
+	theWebUI.bootUI();
 });

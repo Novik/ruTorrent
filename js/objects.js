@@ -22,10 +22,6 @@ class DnD {
 			this.options.left = 0;
 		if (!this.options.top)
 			this.options.top = 0;
-		if (!this.options.right)
-			this.options.right = (() => $(window).width())();
-		if (!this.options.bottom)
-			this.options.bottom = (() => $(window).height())();
 		if (!this.options.onStart)
 			this.options.onStart = function() {return true;};
 		if (!this.options.onRun)
@@ -39,6 +35,10 @@ class DnD {
 
 	start(e) {
 		const self = e.data;
+		if (!self.options.right)
+			self.options.right = window.innerWidth || $(window).width();
+		if (!self.options.bottom)
+			self.options.bottom = window.innerHeight || $(window).height();
 		// allow dnd on small-sized screens only when explicitly allowed to
 		if (($(window).width() < 768) && !self.options.allowMobile){
 			return false;
@@ -95,8 +95,21 @@ var theDialogManager = {
 	maxZ: 2000,
 	visible : [],
 	items : {},
+	lazyFactories : {},
 	divider: 0,
 	modalState: false,
+
+	registerLazy: function(id, factory) {
+		this.lazyFactories[id] = factory;
+		return this;
+	},
+	ensure: function(id) {
+		const factory = this.lazyFactories[id];
+		if (factory) {
+			delete this.lazyFactories[id];
+			factory();
+		}
+	},
 
 	/**
 	 * Create a new dialog window.
@@ -136,14 +149,12 @@ var theDialogManager = {
 			// prevent dragging on close button
 			obj.find(".dlg-close").on("click", () => theDialogManager.hide(id));
 		var self = this;
-		var checkForButtons = function me(val) {
-			if(val.hasClass("Cancel"))
-				val.on('click', function() { theDialogManager.hide(id); } );
-			if(val.hasClass("Button"))
-				$(val).on('focus', function() { this.blur(); } );
-			val.children().each( function(ndx,val) { me($(val)) } );
-		};
-		checkForButtons(obj);
+		obj.find(".Cancel").on('click', function() { theDialogManager.hide(id); });
+		obj.find(".Button").on('focus', function() { this.blur(); });
+		if (obj.hasClass("Cancel"))
+			obj.on('click', function() { theDialogManager.hide(id); });
+		if (obj.hasClass("Button"))
+			obj.on('focus', function() { this.blur(); });
 		var inScrollBarArea = function(obj,x,y) {
 			if(obj.tagName && (/^input|textarea$/i).test(obj.tagName))
 				return(false);
@@ -160,10 +171,20 @@ var theDialogManager = {
 				$('#'+id+' .OK').trigger('click');
 		});
 
-		this.observe(id);
-		this.items[id] = { beforeShow: null, afterShow: null, beforeHide: null, afterHide : null };
-		obj.data("dnd",new DnD(id));
+		this.items[id] = { beforeShow: null, afterShow: null, beforeHide: null, afterHide : null, _inited: false };
+		// Plugins (e.g. _getdir) read $("#id").data("dnd") as soon as the dialog exists.
+		obj.data("dnd", new DnD(id));
 		return(this);
+	},
+	_initOnFirstShow: function(id)
+	{
+		const item = this.items[id];
+		if (!item || item._inited) return;
+		item._inited = true;
+		this.observe(id);
+		const obj = $('#' + id);
+		if (!obj.data("dnd"))
+			obj.data("dnd", new DnD(id));
 	},
 	observe: function(id)
 	{
@@ -188,6 +209,7 @@ var theDialogManager = {
 	},
 	toggle: function( id )
 	{
+		this.ensure(id);
 		var pos = $.inArray(id+"",this.visible);
 		if(pos>=0)
 			this.hide(id);
@@ -210,7 +232,8 @@ var theDialogManager = {
 		this.modalState = false;
 	},
 	show: function(id, callback) {
-		if ($(window).width() < 768) {
+		this.ensure(id);
+		if ($(window).width() < 768 && typeof bootstrap !== "undefined") {
 			// Close side panel on mobile:
 			// An offcanvas is a modal under the hood and will intercept focus events
 			// from other elements, and make other text inputs unfocusable and uneditable.
@@ -219,6 +242,7 @@ var theDialogManager = {
 			bootstrap.Collapse.getInstance("#top-menu")?.hide();
 		}
 
+		this._initOnFirstShow(id);
 		const obj = $('#' + id);
 		if (obj.data("modal"))
 			this.setModalState();
@@ -244,11 +268,13 @@ var theDialogManager = {
 			this.clearModalState();
 	},
 	setHandler: function(id, type, handler) {
+		this.ensure(id);
 		if ($type(this.items[id]))
 			this.items[id][type] = handler;
 		return this;
 	},
 	addHandler: function(id, type, handler) {
+		this.ensure(id);
 		if ($type(this.items[id])) {
 			const existing = this.items[id][type];
 			if (existing) {

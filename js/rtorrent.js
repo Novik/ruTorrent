@@ -1886,6 +1886,68 @@ rTorrentStub.prototype.logErrorMessages = function()
 		noty(this.faultString[i],"error");
 }
 
+if (typeof $ !== "undefined" && typeof $.ajaxTransport === "function")
+{
+	// Consume early-prefetched startup resources (getsettings.php, getplugins.php,
+	// and initial httprpc mode=list) once.
+	$.ajaxTransport("+json +script", function(options)
+	{
+		const early = window.__earlyFetch;
+		if (!early || !options.async)
+			return;
+		const baseUrl = options.url.split("?")[0];
+		let promise = null;
+		if (options.type === "GET" && early[baseUrl]) {
+			promise = early[baseUrl];
+			delete early[baseUrl];
+		} else if (options.type === "POST" && options.dataType === "json") {
+			if (baseUrl === "plugins/httprpc/action.php" && typeof options.data === "string" &&
+				options.data.indexOf("mode=list") === 0 && options.data.indexOf("&cid=") === -1) {
+				try {
+					sessionStorage.setItem("rutorrent_list_body", options.data);
+					localStorage.setItem("rutorrent_list_body", options.data);
+				} catch (e) {}
+			}
+			const key = "POST:" + baseUrl;
+			const entry = early[key];
+			if (entry) {
+				delete early[key];
+				if (entry.body === options.data) {
+					promise = entry.promise || entry.rawText;
+				} else if (entry.abort) {
+					try { entry.abort.abort(); } catch (e) {}
+				}
+			}
+		}
+		if (!promise)
+			return;
+		let aborted = false;
+		return {
+			send: function(_headers, complete)
+			{
+				promise.then(function(r)
+				{
+					if (aborted) return;
+					if (!r) {
+						complete(0, "error");
+					} else if (!r.ok) {
+						complete(r.status, r.statusText, { text: r.text || "" }, r.hdrs);
+					} else if ("json" in r) {
+						complete(r.status, r.statusText, { json: r.json }, r.hdrs);
+					} else {
+						complete(r.status, r.statusText, { text: r.text || "" }, r.hdrs);
+					}
+				}, function()
+				{
+					if (!aborted) complete(0, "error");
+				});
+			},
+			abort: function() { aborted = true; }
+		};
+	});
+
+}
+
 // jQuery's own transport and its own error handling stay; only the step that
 // turns a list's text into data changes, and only while listParseXML is core's.
 var listXMLConverters = {
