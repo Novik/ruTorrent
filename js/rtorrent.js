@@ -1573,6 +1573,23 @@ function fastDecInt(val)
 }
 
 /**
+ * Whether a list response may key a torrent by this id. rTorrent's own ids
+ * are info-hashes (40 hex characters), which is all this accepts. A
+ * third-party gateway that keys torrents differently (say, one that lists
+ * several rTorrent instances and has to tell the same info-hash apart in
+ * each) replaces this with a check for exactly the ids it emits. Ids end up
+ * in element ids and request parameters, so keep the check as narrow as the
+ * ids are.
+ * @param {string} id
+ * @returns {boolean}
+ */
+rTorrentStub.prototype.isTorrentId = function(id)
+{
+	return isHex40(id);
+}
+var _defaultIsTorrentId = rTorrentStub.prototype.isTorrentId;
+
+/**
  * @param {Object} xml
  * @returns {ListResponseType}
  */
@@ -1588,12 +1605,13 @@ rTorrentStub.prototype.listResponse = function(data)
 	};
 	var valid = validMap(data) && Number.isInteger(data.cid) &&
 		validMap(data.t) && (data.full === undefined || data.full === 0 || data.full === 1);
+	const checkId = (this.isTorrentId === _defaultIsTorrentId) ? isHex40 : this.isTorrentId.bind(this);
 	if (valid && data.d !== undefined) {
 		if (!Array.isArray(data.d)) {
 			valid = false;
 		} else {
 			for (let i = 0, len = data.d.length; i < len; i++) {
-				if (!isHex40(data.d[i])) {
+				if (typeof data.d[i] !== "string" || !checkId(data.d[i])) {
 					valid = false;
 					break;
 				}
@@ -1614,7 +1632,7 @@ rTorrentStub.prototype.listResponse = function(data)
 			if (!Object.prototype.hasOwnProperty.call(dataT, hash))
 				continue;
 			const values = dataT[hash];
-			if (!isHex40(hash) || values === null || typeof values !== "object") {
+			if (!checkId(hash) || values === null || typeof values !== "object") {
 				valid = false;
 				break;
 			}
@@ -1740,7 +1758,7 @@ rTorrentStub.prototype.listResponse = function(data)
 			if (!Object.prototype.hasOwnProperty.call(dataT, hash))
 				continue;
 			const values = dataT[hash];
-			if (!isHex40(hash) || values === null || typeof values !== "object") {
+			if (!checkId(hash) || values === null || typeof values !== "object") {
 				valid = false;
 				break;
 			}
