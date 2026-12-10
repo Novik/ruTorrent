@@ -31,15 +31,14 @@ plugin.highlightLimit = function()
 // A row attribute, never the class attribute: the table sets the former with
 // setAttribute, which would drop the "selected" class of a selected row. The
 // value stays defined so that the attribute is also reset when the highlight
-// no longer applies.
-plugin._highlightAttr0 = { [plugin.highlightAttr]: "0" };
-plugin._highlightAttr1 = { [plugin.highlightAttr]: "1" };
+// no longer applies. A new object every call: the table keeps the object it
+// is given as the row's attributes and later writes into it.
 
 plugin.torrentRowAttr = function(torrent)
 {
 	const limit = plugin.highlightLimit();
 	const seedingtime = torrent ? iv(torrent.seedingtime) : 0;
-	return (limit && (seedingtime >= limit)) ? plugin._highlightAttr1 : plugin._highlightAttr0;
+	return { [plugin.highlightAttr]: (limit && (seedingtime >= limit)) ? "1" : "0" };
 };
 
 // The core only saves a webui.* setting when its element exists, so the key
