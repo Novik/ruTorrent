@@ -2,6 +2,7 @@ plugin.description: This plugin is a low-traffic replacement for the mod_scgi we
 plugin.author: Novik
 plugin.version: 5.1
 plugin.runlevel: 13
+plugin.gateway: yes
 plugin.may_be_shutdowned: 0
 php.extensions.error: json
 plugin.help: https://github.com/Novik/ruTorrent/wiki/PluginHTTPRPC
