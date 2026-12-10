@@ -1404,11 +1404,28 @@ rTorrentStub.prototype.listParseXML = function(xml)
 }
 
 /**
+ * Whether a list response may key a torrent by this id. rTorrent's own ids
+ * are info-hashes (40 hex characters), which is all this accepts. A
+ * third-party gateway that keys torrents differently (say, one that lists
+ * several rTorrent instances and has to tell the same info-hash apart in
+ * each) replaces this with a check for exactly the ids it emits. Ids end up
+ * in element ids and request parameters, so keep the check as narrow as the
+ * ids are.
+ * @param {string} id
+ * @returns {boolean}
+ */
+rTorrentStub.prototype.isTorrentId = function(id)
+{
+	return /^[a-f0-9]{40}$/i.test(id);
+}
+
+/**
  * @param {Object} xml
  * @returns {ListResponseType}
  */
 rTorrentStub.prototype.listResponse = function(data)
 {
+	var self = this;
 	/** @type {ListResponseType} */
 	var ret = { labels: {}, labels_size: {}, torrents: {} };
 	// Admit the entire delta before changing the shared cache. PHP encodes empty
@@ -1420,14 +1437,14 @@ rTorrentStub.prototype.listResponse = function(data)
 	var valid = validMap(data) && Number.isInteger(data.cid) &&
 		validMap(data.t) && (data.full === undefined || data.full === 0 || data.full === 1) &&
 		(data.d === undefined || (Array.isArray(data.d) && data.d.every(function(hash) {
-			return typeof hash === "string" && /^[a-f0-9]{40}$/i.test(hash);
+			return typeof hash === "string" && self.isTorrentId(hash);
 		})));
 	if(valid)
 	{
 		var deleted = new Set(data.d || []);
 		valid = Object.keys(data.t).every(function(hash) {
 			var values = data.t[hash];
-			if(!/^[a-f0-9]{40}$/i.test(hash) || values === null || typeof values !== "object")
+			if(!self.isTorrentId(hash) || values === null || typeof values !== "object")
 				return false;
 			if(!Object.keys(values).every(function(key) {
 				return /^(0|[1-9][0-9]*)$/.test(key) &&
