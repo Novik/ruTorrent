@@ -341,8 +341,6 @@ function askYesNo(title, content, funcYesName) {
 		console.warn("Confirmation action must be a function, not a string: " + funcYesName);
 		return;
 	}
-	if (theDialogManager.ensure)
-		theDialogManager.ensure("yesnoDlg");
 	$("#yesnoDlg-header").text(title);
 	$("#yesnoDlg-content").text(content);
 	$("#yesnoOK").off('click').on('click', () => {

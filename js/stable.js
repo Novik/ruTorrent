@@ -702,8 +702,9 @@ dxSTable.prototype.Sort = function(e)
 
 			const tieBreak = (ia, ib) => {
 				if (sIsNum) {
+					// NaN (Infinity - Infinity) falls through, as `||` does in theSort
 					const c = getSecKey(ia) - getSecKey(ib);
-					if (c !== 0) return c * secondaryOrder;
+					if (c) return c * secondaryOrder;
 				} else if (sIsStr) {
 					const a = getSecKey(ia), b = getSecKey(ib);
 					if (a !== b) {
@@ -713,8 +714,7 @@ dxSTable.prototype.Sort = function(e)
 						if (c !== 0) return c * secondaryOrder;
 					}
 				}
-				const xa = rowIDs[ia], xb = rowIDs[ib];
-				return xa < xb ? -1 : (xa > xb ? 1 : 0);
+				return theSort.Default(rowIDs[ia], rowIDs[ib]);
 			};
 
 			if (pIsNum) {
@@ -923,14 +923,16 @@ function _getAsciiRankTable()
 {
 	if (_asciiRankTable !== undefined)
 		return _asciiRankTable;
-	if (typeof navigator !== "undefined" && /^en(?:-|$)/i.test(navigator.language || "")) {
-		_asciiRankTable = _EN_ASCII_RANK_CI;
-		return _asciiRankTable;
-	}
+	// The table must agree with the collator localeCompare() uses, which is
+	// the default locale's, not necessarily navigator.language.
 	const c = _getAlphaCollator();
-	if (!c || c.compare("ch", "d") >= 0 || c.compare("ch", "cz") >= 0 || c.compare("ll", "m") >= 0) {
+	if (!c) {
 		_asciiRankTable = null;
 		return null;
+	}
+	if (/^en(?:-|$)/i.test(c.resolvedOptions().locale)) {
+		_asciiRankTable = _EN_ASCII_RANK_CI;
+		return _asciiRankTable;
 	}
 	const chars = [];
 	for (let code = 32; code < 127; code++) chars.push(String.fromCharCode(code));
@@ -938,6 +940,21 @@ function _getAsciiRankTable()
 	const rank = new Int16Array(128);
 	for (let i = 0; i < chars.length; i++) rank[chars[i].charCodeAt(0)] = i + 1;
 	for (let code = 65; code <= 90; code++) rank[code] = rank[code + 32];
+	// A per-character rank cannot express contractions ("aa" in Danish, "cs"
+	// in Hungarian, "lj" in Croatian) or letters equal at the primary level
+	// ("y" and "i" in Lithuanian). Every two-letter string must sort the same
+	// way under both, or the locale goes through the collator.
+	const pairs = [];
+	for (let a = 97; a <= 122; a++)
+		for (let b = 97; b <= 122; b++)
+			pairs.push(String.fromCharCode(a, b));
+	pairs.sort(c.compare);
+	for (let i = 1; i < pairs.length; i++) {
+		if (_compareAsciiWithRank(pairs[i - 1], pairs[i], 0, rank) > 0) {
+			_asciiRankTable = null;
+			return null;
+		}
+	}
 	_asciiRankTable = rank;
 	return rank;
 }
@@ -1275,7 +1292,7 @@ dxSTable.prototype._updateRecycledRow = function(tr, cols, sId, icon, attr)
 	if (tr._customAttrs) {
 		for (let i = 0; i < tr._customAttrs.length; i++) {
 			const name = tr._customAttrs[i];
-			if (!attr || attr[name] === undefined)
+			if (!attr || attr[name] == null)
 				tr.removeAttribute(name);
 		}
 		tr._customAttrs = null;
@@ -1284,7 +1301,7 @@ dxSTable.prototype._updateRecycledRow = function(tr, cols, sId, icon, attr)
 		let attrNames = null;
 		for (const k in attr) {
 			const v = attr[k];
-			if (v !== undefined) {
+			if (v != null) {
 				const sv = String(v);
 				if (tr.getAttribute(k) !== sv)
 					tr.setAttribute(k, sv);
@@ -1396,6 +1413,9 @@ dxSTable.prototype.refreshRows = function( height, fromScroll )
 	if (this.isScrolling || !this.created)
 		return;
 
+	// Measured once per refresh, not once per table: the "compact rows"
+	// setting and the zoom level change it on a live page.
+	this._trHeight = 0;
 	const trHeight = this.TR_HEIGHT;
 	const dBody = this.dBody;
 	const scrollTop = fromScroll ? dBody.scrollTop : (this.scrollTop || 0);
@@ -1406,9 +1426,9 @@ dxSTable.prototype.refreshRows = function( height, fromScroll )
 		// floor to the neareast even number to keep alternating background color consistent
 		Math.floor(scrollTop / (trHeight * 2)) * 2 - extra,
 	);
-	var bodyH = this._cachedBodyH
-		? this._cachedBodyH
-		: (dBody.clientHeight || dBody.getBoundingClientRect().height);
+	// Measured every time: the list's height follows the window, the splitter
+	// and the details panel, and none of those call resize().
+	var bodyH = dBody.clientHeight;
 	if (bodyH > trHeight * 2) this._cachedBodyH = bodyH;
 	else if (this._cachedBodyH) bodyH = this._cachedBodyH;
 	const mxi = Math.min(
@@ -1666,8 +1686,15 @@ dxSTable.prototype.addRow = function(cols, sId, icon, attr)
 		console.error(`Invalid input to addRow: attr.id: '${attr?.id}' sId: '${sId}' cols: ${cols}`);
 		return false;
 	}
-	if (!(sId in this.rowdata) && this._rowCount !== undefined)
+	if (sId in this.rowdata) {
+		// The rendered row shows the old data and would be kept as it is
+		// (same id); free it so the next refresh rebuilds it.
+		const tr = document.getElementById(sId);
+		if (tr && tr.parentNode === (this._tBodyEl || this.tBody[0]))
+			tr.removeAttribute("id");
+	} else if (this._rowCount !== undefined) {
 		this._rowCount++;
+	}
 	this.rowdata[sId] = {"data" : cols, "icon" : icon, "attr" : attr, "enabled" : true, fmtdata: null};
 	this.rowSel[sId] = false;
 	this.rowIDs.push(sId);
@@ -1770,7 +1797,7 @@ dxSTable.prototype.createRow = function(cols, sId, icon, attr) {
 		let attrNames = null;
 		for (const k in attr) {
 			const v = attr[k];
-			if (v !== undefined) {
+			if (v != null) {
 				tr.setAttribute(k, v);
 				if (k !== "id" && k !== "title") {
 					if (!attrNames) attrNames = [];
@@ -1795,7 +1822,7 @@ dxSTable.prototype.createRow = function(cols, sId, icon, attr) {
 		td.className = prefix + index;
 		if (!cdat.enabled)
 			td.style.display = "none";
-		const align = (colAligns && colAligns[i]) || (_tHeadCols[i] && _tHeadCols[i].style.textAlign);
+		const align = _tHeadCols[i] ? _tHeadCols[i].style.textAlign : (colAligns && colAligns[i]);
 		if (align)
 			td.style.textAlign = align;
 		const celldata = data[index] || '';
@@ -2017,26 +2044,20 @@ dxSTable.prototype.applyFilter = function(matcher)
 
 dxSTable.prototype.refreshSelection = function() {
 	if (this.created) {
-		if (this.selCount === 0 && !this._hasSelectedDomRows)
-			return;
+		// Only the rendered rows are walked, so there is nothing to save by
+		// trusting selCount: callers mark rows in rowSel directly.
 		var rows = (this._tBodyEl || this.tBody[0]).rows, l = rows.length;
-		let anySelected = false;
 		for (var i = 0; i < l; i++) {
-			if(this.rowSel[rows[i].id] == true) {
+			if(this.rowSel[rows[i].id] == true)
 				rows[i].classList.add("selected");
-				anySelected = true;
-			} else {
+			else
 				rows[i].classList.remove("selected");
-			}
 		}
-		this._hasSelectedDomRows = anySelected;
 	}
 }
 
 dxSTable.prototype.clearSelection = function()
 {
-	if (this.selCount === 0 && (!this.stSel || this.stSel.length === 0))
-		return;
 	for(var k in this.rowSel)
 		this.rowSel[k] = false;
 	this.selCount = 0;
@@ -2325,8 +2346,18 @@ dxSTable.prototype.syncDOM = function()
 							tr.removeAttribute(name);
 				if ('attrSet' in marks)
 					for (const [name, attr] of Object.entries(dataRow.attr || {}))
-						if (name in marks.attrSet)
-							tr.setAttribute(name, attr);
+						if (name in marks.attrSet) {
+							if (attr != null) {
+								tr.setAttribute(name, attr);
+								// Track custom attributes so recycling this <tr> removes them
+								if (name !== "id" && name !== "title") {
+									if (!tr._customAttrs) tr._customAttrs = [];
+									if (!tr._customAttrs.includes(name)) tr._customAttrs.push(name);
+								}
+							} else {
+								tr.removeAttribute(name);
+							}
+						}
 				// update cols
 				if (marks.col) {
 					const fmtdata = this.ensureFmtData(row);
@@ -2338,6 +2369,9 @@ dxSTable.prototype.syncDOM = function()
 						if(td)
 						{
 							const fmtVal = fmtdata[col];
+							// _updateRecycledRow() skips cells whose cached value
+							// matches; what is written here no longer matches it.
+							td._lastText = td._lastTitle = td._lastRawVal = undefined;
 							let textEl = td.lastChild;
 							if(this.colsdata[c].type==TYPE_PROGRESS)
 							{
@@ -2372,6 +2406,7 @@ dxSTable.prototype.syncDOM = function()
 					const icon = dataRow.icon;
 					const td = tr.cells[0];
 					const div = td ? td.querySelector("div") : null;
+					if (td) td._lastIcon = undefined;
 					if (div) {
 						const oldIcon = div.querySelector("span.stable-icon");
 						if (oldIcon) oldIcon.remove();
