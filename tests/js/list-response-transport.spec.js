@@ -171,6 +171,42 @@ describe("plain XML-RPC", () => {
     expect(t.comment).toBe("line1\nline2\nline3\rx");
     expect(t.save_path).toBe("/dl");
   });
+  test("a closing tag of the same length but another type is an error and the torrents held stay", async () => {
+    const body = xmlList([[HASH, row()]]).replace("<value><string>kept</string>", "<value><string>kept</strong>");
+    expect(body).toContain("kept</strong>");
+    const x = await request("?list=1", { status: 200, type: "text/xml", body });
+    expect(x.kind).toBe("error");
+    expect(Object.keys(theRequestManager.torrents)).toEqual([HELD]);
+    expect(theRequestManager.cid).toBe(7);
+  });
+
+  test("a value with spaces around it reads trimmed, as the document path reads it", async () => {
+    const values = row("  padded  ");
+    values[25] = "/kept/padded";
+    const body = xmlList([[HASH, values]]);
+    expect(listXMLConverters["text xml"](body).parsedListXML).toBeDefined();
+    const x = await request("?list=1", { status: 200, type: "text/xml", body });
+    expect(x.kind).toBe("complete");
+    expect(x.args[0].torrents[HASH].name).toBe("padded");
+    expect(x.args[0].torrents[HASH].save_path).toBe("/kept");
+  });
+
+  test("an answer to another request is not read as a list, even one shaped like it", async () => {
+    const seen = [];
+    rTorrentStub.prototype.xlisttest = function() { this.content = "<?xml version=\"1.0\"?><methodCall><methodName>f.multicall</methodName></methodCall>"; };
+    rTorrentStub.prototype.xlisttestResponse = function(data) {
+      seen.push((data && data.nodeType === 9) ? data.documentElement.nodeName : "not a document");
+      return {};
+    };
+    try {
+      const x = await request("?action=xlisttest", { status: 200, type: "text/xml", body: xmlList([[HASH, row()]]) });
+      expect(x.kind).toBe("complete");
+      expect(seen).toEqual(["methodResponse"]);
+    } finally {
+      delete rTorrentStub.prototype.xlisttest;
+      delete rTorrentStub.prototype.xlisttestResponse;
+    }
+  });
 
   test("a row with no values is refused as master refuses it", async () => {
     const body = xmlList([[HASH, row()]]).replace("<param><value><array><data>\n", "<param><value><array><data>\n<value><array><data/></array></value>\n");
