@@ -24,33 +24,100 @@ export class BackgroundTask {
   #promiseFuncs;
   #taskHandle;
   #taskSteps;
+  #stepIndex;
   #taskOutputs;
   #hurry;
   constructor() {
     this.#taskDone();
   }
 
+  #hasSteps() {
+    return this.#stepIndex < this.#taskSteps.length;
+  }
+
   #runTaskQueue(deadline) {
     // Run #taskSteps until deadline is reached
-    while (
-      (deadline.didTimeout || deadline.timeRemaining() >= 1) &&
-      this.#taskSteps.length
-    ) {
-      const [taskFunc, taskInput] = this.#taskSteps.shift();
-      const index = this.#taskOutputs.length;
-      try {
-        const output = taskFunc(taskInput, index);
-        this.#taskOutputs.push(output);
-      } catch (error) {
-        setTimeout(() => this.#taskDone(error));
-        return;
+    const hurry = deadline.didTimeout;
+    const steps = this.#taskSteps;
+    const outputs = this.#taskOutputs;
+    let stepIdx = this.#stepIndex;
+    const stepLen = steps.length;
+
+    try {
+      while (stepIdx < stepLen) {
+        if (!hurry && deadline.timeRemaining() < 1) {
+          break;
+        }
+        const step = steps[stepIdx];
+        if (step.isBatch) {
+          const inputs = step.inputs;
+          const fn = step.fn;
+          const keepOutput = step.keepOutput;
+          const len = inputs.length;
+          let i = step.index;
+          if (hurry) {
+            if (keepOutput) {
+              for (; i < len; i++) {
+                outputs.push(fn(inputs[i], outputs.length));
+                if (this.#taskSteps !== steps) return;
+              }
+            } else {
+              for (; i < len; i++) {
+                fn(inputs[i], i);
+                if (this.#taskSteps !== steps) return;
+              }
+            }
+            step.index = i;
+            stepIdx++;
+          } else {
+            // Process in small chunks between timeRemaining() checks
+            const CHUNK = 64;
+            while (i < len) {
+              const end = i + CHUNK < len ? i + CHUNK : len;
+              if (keepOutput) {
+                for (; i < end; i++) {
+                  outputs.push(fn(inputs[i], outputs.length));
+                  if (this.#taskSteps !== steps) return;
+                }
+              } else {
+                for (; i < end; i++) {
+                  fn(inputs[i], i);
+                  if (this.#taskSteps !== steps) return;
+                }
+              }
+              if (i < len && deadline.timeRemaining() < 1) {
+                break;
+              }
+            }
+            step.index = i;
+            if (i >= len) {
+              stepIdx++;
+            } else {
+              break;
+            }
+          }
+        } else {
+          stepIdx++;
+          const [taskFunc, taskInput] = step;
+          const output = taskFunc(taskInput, outputs.length);
+          if (this.#taskSteps !== steps) return;
+          outputs.push(output);
+        }
       }
+    } catch (error) {
+      if (this.#taskSteps === steps) {
+        this.#stepIndex = stepIdx;
+        setTimeout(() => this.#taskDone(error));
+      }
+      return;
     }
+
+    this.#stepIndex = stepIdx;
     this.#scheduleRun();
   }
 
   #scheduleRun() {
-    if (this.#taskSteps.length) {
+    if (this.#hasSteps()) {
       if (this.#hurry) {
         this.#runTaskQueue({ didTimeout: true, timeRemaining: () => 0 });
       } else {
@@ -63,7 +130,7 @@ export class BackgroundTask {
         );
       }
     } else {
-      setTimeout(() => this.#taskDone());
+      queueMicrotask(() => this.#taskDone());
     }
   }
 
@@ -80,6 +147,7 @@ export class BackgroundTask {
       else resolve(this.#taskOutputs);
     }
     this.#taskSteps = [];
+    this.#stepIndex = 0;
     this.#taskOutputs = [];
   }
 
@@ -92,12 +160,15 @@ export class BackgroundTask {
   }
 
   enqueue(...taskSteps) {
-    this.#taskSteps = this.#taskSteps.concat(taskSteps);
+    for (let i = 0; i < taskSteps.length; i++) {
+      this.#taskSteps.push(taskSteps[i]);
+    }
     return this;
   }
 
   enqueueFunc(taskFunc, data) {
-    return this.enqueue([taskFunc, data]);
+    this.#taskSteps.push([taskFunc, data]);
+    return this;
   }
 
   run(hurry) {
@@ -106,7 +177,29 @@ export class BackgroundTask {
   }
 
   map(taskInputs, mapFunc) {
-    return this.enqueue(...taskInputs.map((val) => [mapFunc, val]));
+    if (taskInputs.length) {
+      this.#taskSteps.push({
+        isBatch: true,
+        keepOutput: true,
+        inputs: taskInputs,
+        fn: mapFunc,
+        index: 0,
+      });
+    }
+    return this;
+  }
+
+  forEach(taskInputs, iterFunc) {
+    if (taskInputs.length) {
+      this.#taskSteps.push({
+        isBatch: true,
+        keepOutput: false,
+        inputs: taskInputs,
+        fn: iterFunc,
+        index: 0,
+      });
+    }
+    return this;
   }
 
   reset(reason = "reset") {
