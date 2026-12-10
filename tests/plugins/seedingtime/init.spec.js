@@ -186,6 +186,42 @@ describe("seedingtime finished-duration highlight", () => {
     expect(table.lastRow.attr).toEqual({ "data-seedingtime-highlight": "1" });
   });
 
+  it("caches parsed highlight limit while setting is unchanged and refreshes on change", () => {
+    const spy = jest.spyOn(plugin, "parseDuration");
+    theWebUI.settings[plugin.highlightSetting] = "3d";
+    expect(plugin.torrentRowAttr({ seedingtime: 3 * 86400 })).toEqual({
+      "data-seedingtime-highlight": "1",
+    });
+    expect(plugin.torrentRowAttr({ seedingtime: 10 })).toEqual({
+      "data-seedingtime-highlight": "0",
+    });
+    expect(plugin.torrentRowAttr({ seedingtime: 4 * 86400 })).toEqual({
+      "data-seedingtime-highlight": "1",
+    });
+    expect(spy).toHaveBeenCalledTimes(1);
+
+    theWebUI.settings[plugin.highlightSetting] = "1h";
+    expect(plugin.torrentRowAttr({ seedingtime: 3600 })).toEqual({
+      "data-seedingtime-highlight": "1",
+    });
+    expect(spy).toHaveBeenCalledTimes(2);
+    spy.mockRestore();
+  });
+
+  it("gives each row its own attribute object and merges custom attrs without mutating inputs", () => {
+    theWebUI.settings[plugin.highlightSetting] = "1d";
+    const table = new dxSTable();
+    table.prefix = "trt";
+    table.setRowById({ seedingtime: 2 * 86400 }, "H1", "icon", {});
+    const firstAttr = table.lastRow.attr;
+    table.setRowById({ seedingtime: 3 * 86400 }, "H2", "icon", null);
+    expect(table.lastRow.attr).not.toBe(firstAttr);
+
+    table.setRowById({ seedingtime: 2 * 86400 }, "H3", "icon", { link: "x" });
+    expect(table.lastRow.attr).toEqual({ link: "x", "data-seedingtime-highlight": "1" });
+    expect(firstAttr).toEqual({ "data-seedingtime-highlight": "1" });
+  });
+
   it("leaves the attributes of a non-torrent table untouched", () => {
     theWebUI.settings[plugin.highlightSetting] = "2w";
     const table = new dxSTable();
