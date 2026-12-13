@@ -1867,9 +1867,8 @@ dxSTable.prototype.createRow = function(cols, sId, icon, attr) {
 			// overflow:hidden, so a value wider than its column is cut off at
 			// the edge with no ellipsis and no other sign that anything is
 			// missing. Wrapping instead is not an option: the body is
-			// virtualized and derives every row's height from the first one
-			// (TR_HEIGHT), so one taller row desynchronizes the scroll for the
-			// whole list. A column that opts in therefore carries the full
+			// virtualized and assumes every row has the same height
+			// (TR_HEIGHT), so taller rows desynchronize the scroll. A column that opts in therefore carries the full
 			// value as the cell's own tooltip.
 			// Only when there is something to show: an empty title="" on the
 			// cell would shadow the row's tooltip, which carries the name.
@@ -2678,9 +2677,16 @@ dxSTable.prototype.scrollTo = function(value)
 Object.defineProperties(dxSTable.prototype, {
 	TR_HEIGHT: {get: function() {
 		if (this._trHeight > 0) return this._trHeight;
+		// The shortest drawn row, not the first one: a row can be taller than
+		// the rest (a name drawn in a fallback font with a taller line box),
+		// and the pads are this height times every row above and below the
+		// window, so it must not change with whichever row is at the top.
 		const tbodyEl = this._tBodyEl || this.tBody[0];
-		const firstTr = tbodyEl && tbodyEl.firstElementChild;
-		const h = firstTr ? firstTr.offsetHeight : 0;
+		let h = 0;
+		for (let tr = tbodyEl && tbodyEl.firstElementChild; tr; tr = tr.nextElementSibling) {
+			const trH = tr.offsetHeight;
+			if (trH > 0 && (h === 0 || trH < h)) h = trH;
+		}
 		if (h > 0) {
 			this._trHeight = h;
 			return h;

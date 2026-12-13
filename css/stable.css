@@ -110,11 +110,19 @@
   background: url(../images/tstatus.png) no-repeat;
 }
 .stable-lpad {width: 5px; height: 16px; margin: 0; padding: 0; float: left; }
+/* A fixed line height, not "normal": with "normal" a cell's line grows to fit
+   whichever fallback font draws its text (CJK, Thai, emoji...), so those rows
+   come out taller, and the list is virtualized on the assumption that every
+   row has the same height. 1.35 matches the status icon in the first column. */
 .stable tbody td div {
   overflow: hidden;
   padding: 0.15rem 0.25rem;
   margin: 0.15rem 0.25rem;
+  line-height: 1.35;
 }
+/* Glyphs taller than that line (Thai marks, stacked diacritics, descenders in
+   compact mode) reach past the cell: cut long values off sideways only. */
+.stable tbody td, .stable tbody td div { overflow-x: clip; overflow-y: visible; }
 .konqueror .stable tbody td div { margin: 0 0px 0 0px !important }
 .stable tbody tr.selected td {background: var(--row-active-bg-color) !important;}
 /* A touch browser keeps :hover on the element it last tapped, so this dimming
