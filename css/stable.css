@@ -120,6 +120,9 @@
   margin: 0.15rem 0.25rem;
   line-height: 1.35;
 }
+/* Glyphs taller than that line (Thai marks, stacked diacritics, descenders in
+   compact mode) reach past the cell: cut long values off sideways only. */
+.stable tbody td, .stable tbody td div { overflow-x: clip; overflow-y: visible; }
 .konqueror .stable tbody td div { margin: 0 0px 0 0px !important }
 .stable tbody tr.selected td {background: var(--row-active-bg-color) !important;}
 /* A touch browser keeps :hover on the element it last tapped, so this dimming
