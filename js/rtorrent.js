@@ -1056,10 +1056,15 @@ function parseListXMLText(text)
 		p += tag.length;
 		return(true);
 	};
-	skip();
-	if (text.startsWith("<?xml", p))
+	// What XML refuses anywhere in a document: "]]>" outside a CDATA section,
+	// and the characters it does not allow. Checked once over the whole text.
+	// eslint-disable-next-line no-control-regex -- intentional: the characters XML does not allow
+	if ((text.indexOf("]]>") >= 0) || /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/.test(text))
+		return(null);
+	// The XML declaration, when there is one, is the very first thing.
+	if (text.startsWith("<?xml"))
 	{
-		const end = text.indexOf("?>", p);
+		const end = text.indexOf("?>");
 		if (end < 0)
 			return(null);
 		p = end + 2;

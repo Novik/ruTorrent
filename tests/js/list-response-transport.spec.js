@@ -150,6 +150,9 @@ describe("plain XML-RPC", () => {
     ["followed by something else", xmlList([[HASH, row()]]) + "<b>notice</b>"],
     ["with an entity XML does not define", xmlList([[HASH, row("a &nbsp; b")]])],
     ["with a character XML does not allow", xmlList([[HASH, row("a &#0; b")]])],
+    ["with a character XML does not allow written out", xmlList([[HASH, row("a\u0001b")]])],
+    ["with ]]> in its text", xmlList([[HASH, row("a]]>b")]])],
+    ["with something before its XML declaration", "\n" + xmlList([[HASH, row()]])],
   ])("an answer %s is an error and the torrents held stay", async (_name, body) => {
     const x = await request("?list=1", { status: 200, type: "text/xml", body });
     expect(x.kind).toBe("error");
