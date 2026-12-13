@@ -550,6 +550,43 @@ umask "$caller_umask"
 unset HARNESS_UMASK
 rm "$test_file"
 
+# Each file runs with an empty temporary directory of its own, inherited by
+# every PHP it starts and removed once the file ends, under the TMPDIR the
+# runner was given.
+mkdir "$scratch/tmp"
+for n in 1 2; do
+	cat > "$scratch/tests/plugins/Tmp${n}Test.php" <<'PHP'
+<?php
+require_once(__DIR__ . '/TestLib.php');
+$suite = new StrictTestSuite();
+$suite->test('private temporary directory', function () {
+    $dir = sys_get_temp_dir();
+    strictAssertTrue(getenv('TMPDIR') === $dir, 'TMPDIR names the temporary directory');
+    strictAssertTrue(glob($dir . '/*') === [], 'it starts empty');
+    strictAssertTrue((fileperms($dir) & 0777) === 0700, 'only its owner may use it');
+    strictAssertTrue(shell_exec(escapeshellarg(PHP_BINARY) . ' -r "echo sys_get_temp_dir();"') === $dir,
+        'a PHP the test starts inherits it');
+    mkdir($dir . '/left');
+    chmod($dir . '/left', 0);
+    echo "tmpdir=$dir\n";
+});
+exit($suite->run());
+PHP
+done
+TMPDIR="$scratch/tmp" check_run 'each file has a private temporary directory' pass 'ok - private temporary directory'
+mapfile -t file_tmps < <(sed -n 's/^tmpdir=//p' "$scratch/output")
+checks=$((checks + 1))
+if [[ "${#file_tmps[@]}" -ne 2 || "${file_tmps[0]}" == "${file_tmps[1]}" \
+	|| "${file_tmps[0]}" != "$scratch/tmp/"* || -e "${file_tmps[0]}" || -e "${file_tmps[1]}" ]] \
+	|| [[ -n "$(ls -A "$scratch/tmp")" ]]; then
+	printf 'not ok - temporary directories are distinct, under TMPDIR and removed (%s)\n' "${file_tmps[*]}" >&2
+	ls -lA "$scratch/tmp" >&2
+	failures=$((failures + 1))
+else
+	echo 'ok - temporary directories are distinct, under TMPDIR and removed'
+fi
+rm -r "$scratch/tests/plugins/Tmp1Test.php" "$scratch/tests/plugins/Tmp2Test.php" "$scratch/tmp"
+
 # Pin both aggregate status and continuing to the next file after a failure.
 cat > "$test_file" <<'PHP'
 <?php

@@ -93,12 +93,22 @@ class GetpluginsTempPathTest extends TestCase
      * A default install configures no temp directory, so the script picks
      * one, and on every Unix that pick is /tmp: world-writable, and sticky,
      * which is what makes it safe to share. A check that reads the first half
-     * of that and not the second reports every install there is.
+     * of that and not the second reports every install there is. The suite
+     * gives each test file a TMPDIR of its own, which an install does not
+     * have, so the script runs without it.
      */
     public function testTheDirectoryADefaultInstallPicksIsNotReported()
     {
         $harness = $this->harness('picked');
-        $output = $harness->run(['RU_TEMP_DIRECTORY' => null]);
+        $inherited = getenv('TMPDIR');
+        putenv('TMPDIR');
+        try {
+            $output = $harness->run(['RU_TEMP_DIRECTORY' => null]);
+        } finally {
+            if ($inherited !== false) {
+                putenv('TMPDIR=' . $inherited);
+            }
+        }
         $this->assertEquals(
             01777,
             fileperms('/tmp') & 07777,
