@@ -10,7 +10,12 @@
    the row content, so one rule tints every theme, light or dark, and a theme
    can restyle it through --seedingtime-highlight-color.
 
+   This rule shades the whole row. When a single column is chosen instead, the
+   list carries data-seedingtime-target and init.js adds the same shadow for
+   that column's cells only (plugin.targetCSS), so the colour variable applies
+   to both.
+
    A selected row is left alone so the core/theme selection colour still wins. */
-.stable tbody tr[data-seedingtime-highlight="1"]:not(.selected) td {
+.stable:not([data-seedingtime-target]) tbody tr[data-seedingtime-highlight="1"]:not(.selected) td {
   box-shadow: inset 0 0 0 100vmax var(--seedingtime-highlight-color, rgba(255, 196, 0, 0.4)) !important;
 }

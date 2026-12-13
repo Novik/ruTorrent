@@ -292,15 +292,19 @@ describe("seedingtime settings field", () => {
       $("<fieldset>").append($("<div>").addClass("row"))
     ).appendTo(document.body);
 
-  it("puts the label and the input in one cell", () => {
+  it("puts each label and its field in one cell", () => {
     makeGeneralPage();
     plugin.addHighlightField();
-    const input = $(document.getElementById(id));
-    expect(input.length).toBe(1);
-    const cell = input.parent();
-    expect(cell.hasClass("col-md-6")).toBe(true);
-    expect(cell.children("label").attr("for")).toBe(id);
-    expect($("#st_gl .row").children().length).toBe(1);
+    const target = "webui.seedingtime.highlight_target";
+    for (const [fieldId, tag] of [[id, "INPUT"], [target, "SELECT"]]) {
+      const field = $(document.getElementById(fieldId));
+      expect(field.length).toBe(1);
+      expect(field.prop("tagName")).toBe(tag);
+      const cell = field.parent();
+      expect(cell.hasClass("col-md-6")).toBe(true);
+      expect(cell.children("label").attr("for")).toBe(fieldId);
+    }
+    expect($("#st_gl .row").children().length).toBe(2);
   });
 
   it("waits for the General page rather than leaving the field out", () => {
