@@ -177,8 +177,15 @@ class HttprpcStringValuesTest extends TestCase
     public function testSavePathIsTheBasePathAsRtorrentHasIt()
     {
         foreach ($this->samples() as $label => $sample) {
-            $json = $this->post('mode=getsavepath&hash=' . self::HASH, ['d.open' => [0, '/data/' . $sample, 0]]);
-            $this->assertSame(['0', '/data/' . $sample, '0'], $json, 'mode=getsavepath, ' . $label);
+            // A closed torrent is opened to read it, then closed again.
+            $json = $this->post(
+                'mode=getsavepath&hash=' . self::HASH,
+                ['d.is_open' => [0, ''], 'd.open' => [0, '/data/' . $sample, 0]],
+            );
+            $this->assertSame(['0', '/data/' . $sample, '0'], $json, 'mode=getsavepath, closed, ' . $label);
+            // An open one already has it.
+            $json = $this->post('mode=getsavepath&hash=' . self::HASH, ['d.is_open' => [1, '/data/' . $sample]]);
+            $this->assertSame(['1', '/data/' . $sample], $json, 'mode=getsavepath, open, ' . $label);
         }
     }
 
