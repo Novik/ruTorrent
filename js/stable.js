@@ -1814,12 +1814,21 @@ dxSTable.prototype.createRow = function(cols, sId, icon, attr) {
 	const prefix = this._colClassPrefix || `stable-${this.dCont.attr("id")}-col-`;
 	const _tHeadCols = this.tHeadCols;
 	const colAligns = this._colAligns;
+	const ids = this.ids;
 
 	for (let i = 0; i < colCount; i++) {
 		const index = colOrder[i];
 		const cdat = colsdata[i];
 		const td = document.createElement("td");
 		td.className = prefix + index;
+		// The column's id, for CSS that styles one column's cells. A cell
+		// stays with its column: moveColumn() and removeColumn() move or drop
+		// it in every drawn row, and a recycled row keeps its cells, so this
+		// needs no update afterwards (unlike the class, which holds the
+		// column's index and goes stale when an earlier column is removed).
+		const colId = ids && ids[index];
+		if (colId != null)
+			td.setAttribute("data-col", colId);
 		if (!cdat.enabled)
 			td.style.display = "none";
 		const align = _tHeadCols[i] ? _tHeadCols[i].style.textAlign : (colAligns && colAligns[i]);

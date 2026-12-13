@@ -6,6 +6,11 @@ plugin.loadLang();
 plugin.highlightAttr = "data-seedingtime-highlight";
 plugin.highlightSetting = "webui.seedingtime.highlight";
 plugin.highlightUnits = { s: 1, m: 60, h: 3600, d: 86400, w: 604800 };
+// What is shaded: the whole row (empty, the default) or only the cell of the
+// torrent list column with this id, e.g. "addtime" for 'Added'.
+plugin.targetSetting = "webui.seedingtime.highlight_target";
+plugin.targetAttr = "data-seedingtime-target";
+plugin.targetStyleId = "seedingtime-target-style";
 
 // "30m", "12h", "1d", "2w" -> seconds. A bare number counts days, and
 // anything unparsable disables the highlight (0).
@@ -41,10 +46,54 @@ plugin.torrentRowAttr = function(torrent)
 	return { [plugin.highlightAttr]: (limit && (seedingtime >= limit)) ? "1" : "0" };
 };
 
+// The row rule in seedingtime.css stays off while the torrent list carries
+// the target attribute; this rule then shades the one column's cells, found
+// by the column id every cell has (data-col), wherever the column was moved.
+plugin.targetCSS = function(id)
+{
+	const v = '"' + String(id).replace(/["\\]/g, "\\$&") + '"';
+	return `.stable[${plugin.targetAttr}=${v}] tbody tr[${plugin.highlightAttr}="1"]:not(.selected) td[data-col=${v}]` +
+		" { box-shadow: inset 0 0 0 100vmax var(--seedingtime-highlight-color, rgba(255, 196, 0, 0.4)) !important; }";
+};
+
+// Rows keep their attribute whatever the target, so a change of target only
+// rewrites one rule and one attribute of the list: no row is redrawn. The
+// list's attribute records what was applied, which makes this cheap enough to
+// call for every row that reaches the table.
+plugin.applyTarget = function(table)
+{
+	table = table || theWebUI.getTable("trt");
+	const cont = table && table.dCont && table.dCont[0];
+	if(!cont)
+		return;
+	const target = theWebUI.settings[plugin.targetSetting] || "";
+	if((cont.getAttribute(plugin.targetAttr) || "") === target)
+		return;
+	let style = document.getElementById(plugin.targetStyleId);
+	if(target)
+	{
+		if(!style)
+		{
+			style = document.createElement("style");
+			style.id = plugin.targetStyleId;
+			document.head.appendChild(style);
+		}
+		style.textContent = plugin.targetCSS(target);
+		cont.setAttribute(plugin.targetAttr, target);
+	}
+	else
+	{
+		if(style)
+			style.remove();
+		cont.removeAttribute(plugin.targetAttr);
+	}
+};
+
 // The core only saves a webui.* setting when its element exists, so the key
 // has to be in the read-back model before the settings are collected.
-if($type(theWebUI.settings[plugin.highlightSetting]) != "string")
-	theWebUI.settings[plugin.highlightSetting] = "";
+for(const key of [plugin.highlightSetting, plugin.targetSetting])
+	if($type(theWebUI.settings[key]) != "string")
+		theWebUI.settings[key] = "";
 
 if(plugin.canChangeColumns())
 {
@@ -68,6 +117,7 @@ if(plugin.canChangeColumns())
 	plugin.wrappedSetRowById = function(ids, sId, icon, attr)
 	{
 		if(this.prefix === "trt") {
+			plugin.applyTarget(this);
 			const hAttr = plugin.torrentRowAttr(ids);
 			if (!attr) {
 				attr = hAttr;
@@ -178,7 +228,12 @@ plugin.addHighlightField = function()
 			$("<input>").attr({type:"text", id:id, maxlength:12, placeholder:"1d"})
 				.addClass("TextboxNormal").val(theWebUI.settings[id]),
 		),
+		$("<div>").addClass("col-md-6").append(
+			$("<label>").attr({for: plugin.targetSetting}).text(theUILang.seedingTimeHighlightTarget + ": "),
+			$("<select>").attr({id: plugin.targetSetting}),
+		),
 	);
+	plugin.fillTargetOptions();
 	// With rTorrent down, addAndShowSettings shows the dialog without reloading
 	// the settings, so a cancelled edit would otherwise linger in the field.
 	// addHandler, not setHandler: that would replace the theme plugin's own
@@ -186,7 +241,32 @@ plugin.addHighlightField = function()
 	theDialogManager.addHandler('stg','beforeShow',function()
 	{
 		$($$(id)).val(theWebUI.settings[id]);
+		plugin.fillTargetOptions();
 	});
+};
+
+// The whole row, then every column of the torrent list in its current order
+// and under its current header. Rebuilt whenever the dialog opens, since
+// columns are added, moved and renamed after the field is made. A saved
+// column the list no longer has stays selectable: an absent option would
+// read back as no value and overwrite the choice on OK.
+plugin.fillTargetOptions = function()
+{
+	const select = $($$(plugin.targetSetting));
+	const table = theWebUI.getTable("trt");
+	const saved = theWebUI.settings[plugin.targetSetting] || "";
+	const options = [$("<option>").val("").text(theUILang.seedingTimeHighlightRow)];
+	let found = !saved;
+	if(table && table.colsdata)
+		for(let i = 0; i < table.cols; i++)
+		{
+			const colId = table.getIdByCol(table.colOrder[i]);
+			found = found || (colId === saved);
+			options.push($("<option>").val(colId).text(table.colsdata[i].text));
+		}
+	if(!found)
+		options.push($("<option>").val(saved).text(saved));
+	select.empty().append(options).val(saved);
 };
 
 plugin.onLangLoaded = function()
@@ -201,6 +281,7 @@ plugin.onLangLoaded = function()
 			{
 				plugin.setSettings.call(this);
 				plugin.applyHighlight();
+				plugin.applyTarget();
 			};
 		}
 	}
@@ -210,6 +291,8 @@ plugin.onRemove = function()
 {
 	if(plugin.wrappedSetRowById && (dxSTable.prototype.setRowById === plugin.wrappedSetRowById))
 		dxSTable.prototype.setRowById = plugin.setRowById;
+	$("#" + plugin.targetStyleId).remove();
+	$(".stable").removeAttr(plugin.targetAttr);
 	theWebUI.getTable("trt").removeColumnById("seedingtime");
 	theWebUI.getTable("trt").removeColumnById("addtime");
 	if(thePlugins.isInstalled("rss"))
