@@ -487,12 +487,22 @@ try {
         case "getsavepath":	/**/
             {
                 if (isset($hash[0])) {
+                    // A closed torrent has no base path until it is opened.
+                    // An open one has it, and d.close would stop it.
                     $req = new rXMLRPCRequest([
-                        new rXMLRPCCommand("d.open", $hash[0]),
+                        new rXMLRPCCommand("d.is_open", $hash[0]),
                         new rXMLRPCCommand("d.get_base_path", $hash[0]),
-                        new rXMLRPCCommand("d.close", $hash[0]),
                     ]);
-                    if ($req->success(true)) {
+                    $ok = $req->success(true);
+                    if ($ok && ($req->val[0] == 0)) {
+                        $req = new rXMLRPCRequest([
+                            new rXMLRPCCommand("d.open", $hash[0]),
+                            new rXMLRPCCommand("d.get_base_path", $hash[0]),
+                            new rXMLRPCCommand("d.close", $hash[0]),
+                        ]);
+                        $ok = $req->success(true);
+                    }
+                    if ($ok) {
                         $result = httprpcValues($req->val);
                     }
                 }
