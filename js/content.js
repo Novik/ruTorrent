@@ -282,6 +282,25 @@ function makeContent() {
 		});
 	});
 
+	theDialogManager.registerLazy("dlgRenameLabel", () => {
+		theDialogManager.make("dlgRenameLabel", theUILang.RenameLabel, makeFrag(
+			`<div class="cont"><div class="row"><div class="col-12"><input type="text" id="txtRenameLabel"></div></div></div>` +
+			`<div class="buttons-list"><button type="button" class="OK">${e(theUILang.ok)}</button><button type="button" class="Cancel">${e(theUILang.Cancel)}</button></div>`
+		), true);
+		$("#dlgRenameLabel .OK").on("click", () => {
+			theDialogManager.hide('dlgRenameLabel');
+			theWebUI.renameLabel($("#txtRenameLabel").data("label"), $("#txtRenameLabel").val());
+			return false;
+		});
+		theDialogManager.setHandler('dlgRenameLabel', 'afterShow', function() {
+			setTimeout(function() {
+				$("#txtRenameLabel").off('focus').on('focus',function() {
+					$(this).select();
+				}).trigger('focus');
+			}, 0);
+		});
+	});
+
 	theDialogManager.registerLazy("yesnoDlg", () => {
 		theDialogManager.make("yesnoDlg", "", makeFrag(
 			`<div id="yesnoDlg-content" class="cont"></div>` +

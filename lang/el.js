@@ -202,6 +202,8 @@ var theUILang =
  NewView			: "Νέα Προβολή",
  MoveView			: {base: "Μετακίνηση προβολής", top: "Στην κορυφή", up: "Πάνω", down: "Κάτω", bottom: "Στο κάτω μέρος"},
  RenameView			: "Μετονομασία προβολής",
+ RenameLabel			: "Rename label",
+ RenameLabelNamed		: "Rename label \"{label}\"...",
  RemoveActiveViews		: "Αφαίρεση ενεργών προβολών",
  SaveCurrentView		: "Αποθήκευση τρέχουσας προβολής",
  showViewPanel			: "Εμφάνιση Πίνακα Προβολών",

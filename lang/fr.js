@@ -204,6 +204,8 @@ var theUILang =
  NewView			: "Nouvelle vue",
  MoveView			: {base: "Déplacer la vue", top: "Vers le haut", up: "En haut", down: "En bas", bottom: "Vers le bas"},
  RenameView			: "Renommer la vue",
+ RenameLabel			: "Renommer l'étiquette",
+ RenameLabelNamed		: "Renommer l'étiquette « {label} »...",
  RemoveActiveViews		: "Supprimer les vues actives",
  SaveCurrentView		: "Sauvegarder la vue actuelle",
  showViewPanel			: "Afficher le panneau Vues",

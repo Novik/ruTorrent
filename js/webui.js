@@ -1669,6 +1669,12 @@ var theWebUI = {
    		var _bf = [];
 		_bf.push([theUILang.New_label, (table.selCount > 1) || this.isTorrentCommandEnabled("setlabel",id) ? () => theWebUI.newLabel() : null]);
 		_bf.push([theUILang.Remove_label, (table.selCount > 1) || this.isTorrentCommandEnabled("setlabel",id) ? () => theWebUI.removeLabel() : null]);
+		// Renaming acts on the whole label, so it is offered, with the label's
+		// name, only when every selected torrent carries that same label.
+		const sharedLabel = this.selectedTorrentsLabel();
+		if(sharedLabel)
+			_bf.push([theUILang.RenameLabelNamed.replace("{label}", () => sharedLabel),
+				(table.selCount > 1) || this.isTorrentCommandEnabled("setlabel",id) ? () => theWebUI.renameLabelDialog(sharedLabel) : null]);
    		_bf.push([CMENU_SEP]);
 		for(const [torrentLabel, info]  of theWebUI.categoryList.torrentLabelTree.torrentLabels)
 		{
@@ -2357,6 +2363,69 @@ var theWebUI = {
 			if(req.length>0)
 				this.request("?action=setlabel"+req+"&list=1",[this.receiveTorrents, this]);
 		}
+	},
+
+	/**
+	 * @returns {string} The label every selected torrent carries, or "" when
+	 * they carry none or different ones.
+	 */
+	selectedTorrentsLabel: function()
+	{
+		const sr = this.getTable("trt").rowSel;
+		let label = null;
+		for(const hash in sr)
+		{
+			if(!sr[hash])
+				continue;
+			if(label === null)
+				label = this.torrents[hash].label;
+			else if(this.torrents[hash].label !== label)
+				return "";
+		}
+		return label ?? "";
+	},
+
+	renameLabelDialog: function(label)
+	{
+		if (theDialogManager.ensure)
+			theDialogManager.ensure("dlgRenameLabel");
+		$("#txtRenameLabel").val(label).data({label});
+		theDialogManager.show("dlgRenameLabel");
+	},
+
+	/**
+	 * Give every torrent that carries a label another one, in one request.
+	 * The torrents are taken from the whole list, not from the table, so that
+	 * none is missed because a state or a search hides it. A name that another
+	 * label already has merges the two.
+	 * @param {string} from - the label to rename
+	 * @param {string} to - its new name, cleaned up as createLabel does
+	 */
+	renameLabel: function(from, to)
+	{
+		to = to.trim().replace(/"/g, "'");
+		if((to == "") || (to == from))
+			return;
+		let req = "";
+		for(const hash in this.torrents)
+		{
+			if(this.torrents[hash].label == from)
+				req += ("&hash=" + hash + "&s=label&v=" + encodeURIComponent(to));
+		}
+		if(req.length>0)
+			this.request("?action=setlabel"+req+"&list=1",[function(data)
+			{
+				// The list that comes back has the new name and no longer the
+				// old one. If the old one is the label shown in the panel, show
+				// the new one rather than let the panel fall back to "All".
+				// Done here, not before the request: a periodic list still
+				// without the new name would take it out of the selection.
+				const categoryList = this.categoryList;
+				if((categoryList.selection.count("plabel") == 1) &&
+					categoryList.selectionActive("plabel", "clabel__" + from))
+					categoryList.switchLabel("plabel", "clabel__" + to);
+				this.receiveTorrents(data);
+			}, this]);
 	},
 
 

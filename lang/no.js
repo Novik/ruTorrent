@@ -204,6 +204,8 @@ var theUILang =
  NewView			: "Ny visning",
  MoveView			: {base: "Flytt visning", top: "Til toppen", up: "Opp", down: "Ned", bottom: "Til bunnen"},
  RenameView			: "Gi nytt navn til visning",
+ RenameLabel			: "Rename label",
+ RenameLabelNamed		: "Rename label \"{label}\"...",
  RemoveActiveViews		: "Fjern aktive visninger",
  SaveCurrentView		: "Lagre gjeldende visning",
  showViewPanel			: "Vis visningspanel",
