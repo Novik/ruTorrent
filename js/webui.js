@@ -4,7 +4,7 @@
  */
 
 var theWebUI = {
-	version: "5.3.28",
+	version: "5.3.29",
 	tables: {
 		trt: {
 			obj: new dxSTable(),
