@@ -216,6 +216,8 @@ var theUILang = {
     bottom: "Nedst",
   },
   RenameView: "Endre namn på vising",
+  RenameLabel: "Rename label",
+  RenameLabelNamed: "Rename label \"{label}\"...",
   RemoveActiveViews: "Fjern aktive visingar",
   SaveCurrentView: "Lagra gjeldande vising",
   showViewPanel: "Vis visingspanel",
