@@ -35,6 +35,13 @@ The runner clears the owner's bits of the umask it is started with
 (`umask u=rwx`), so fixture directories made with a plain `mkdir()` stay usable
 under a umask such as 0177. The group and other bits are kept.
 
+Each test file runs with a temporary directory of its own. The runner points
+`TMPDIR` at an empty directory under the one it was started with (`/tmp` when
+unset), which `sys_get_temp_dir()`, `tempnam()` and every process the test
+starts follow, and removes it when the file ends. A test that checks what it
+left in the temporary directory sees only its own files, never those of a
+suite or another process running beside it on the same host.
+
 An unfinished TestCase reports its refusal through STDERR before later shutdown
 cleanup runs. If that diagnostic cannot be written, the process exits immediately.
 

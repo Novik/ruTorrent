@@ -37,9 +37,23 @@ unexpected_diagnostics() {
 # notice or deprecation printed in the file's output counts too.
 status=0
 failed_files=()
-test_manifest="$(mktemp "${TMPDIR:-/tmp}/rutorrent-php-tests.XXXXXX")" || exit 1
-log_dir="$(mktemp -d "${TMPDIR:-/tmp}/rutorrent-php-test-logs.XXXXXX")" || exit 1
-trap 'rm -rf -- "$test_manifest" "$log_dir"' EXIT
+
+# Each test file runs with a temporary directory of its own, empty when the
+# file starts and removed when it ends: TMPDIR, which sys_get_temp_dir(),
+# tempnam() and mktemp follow and every process a test starts inherits. What a
+# test finds in its temporary directory is then what its own file left there,
+# never a file another suite or another process on the host wrote to the
+# shared one. A fixture may make a directory unreadable on purpose, so the
+# owner's bits are restored before removal.
+remove_tree() {
+	chmod -R u+rwx -- "$1" 2> /dev/null
+	rm -rf -- "$1"
+}
+run_dir="$(mktemp -d "${TMPDIR:-/tmp}/rt-php.XXXXXX")" || exit 1
+trap 'remove_tree "$run_dir"' EXIT
+test_manifest="$run_dir/manifest"
+log_dir="$run_dir/logs"
+mkdir -- "$log_dir" || exit 1
 if ! find php plugins -type f -name '*Test.php' -print0 > "$test_manifest"; then
 	echo 'php-test.sh: cannot list PHP test files' >&2
 	exit 1
@@ -56,9 +70,15 @@ while IFS= read -r -d '' t; do
 	export PHP_TEST_EXPECTED_DIAGNOSTICS="$log_dir/$files.expected"
 	: > "$PHP_TEST_ERROR_LOG"
 	: > "$PHP_TEST_EXPECTED_DIAGNOSTICS"
-	out=$(RUTORRENT_PHP_TEST_RUNNER=1 php -c php-test.ini \
+	file_tmp="$run_dir/$files"
+	if ! mkdir -m 0700 -- "$file_tmp"; then
+		echo "php-test.sh: cannot create a temporary directory for $t" >&2
+		exit 1
+	fi
+	out=$(TMPDIR="$file_tmp" RUTORRENT_PHP_TEST_RUNNER=1 php -c php-test.ini \
 		-d auto_append_file="$script_dir/php/TestCaseRunner.php" -f "$t" 2>&1)
 	code=$?
+	remove_tree "$file_tmp"
 	printf '%s\n' "$out"
 	checked=0
 	if printf '%s\n' "$out" | grep -q '^Test: '; then
