@@ -198,3 +198,24 @@ test("switching back on resumes polling without a reload, and only once", () => 
   callback.call(ctx);
   expect(theWebUI.requestWithoutTimeout).toHaveBeenCalledTimes(1);
 });
+
+test("switching back on does not replay what happened while it was off", () => {
+  const plugin = loadHistoryPlugin({ desktop_enabled: 0 });
+  plugin.onGetHistory({ mode: true, items: [] });
+
+  theWebUI.addAndShowSettings();
+  $("#not_enabled").prop("checked", true).trigger("change");
+  theWebUI.setSettings();
+  const [, [callback, ctx]] = theWebUI.request.mock.calls[0];
+  theWebUI.history.desktop_enabled = 1;
+  callback.call(ctx);
+
+  // The first answer carries the events from while it was off.
+  plugin.onGetHistory({ mode: false, items: [item, { ...item, action_time: 1001, hash: "h2" }] });
+  expect(table.addRowById).toHaveBeenCalledTimes(2);
+  expect(constructed).toHaveLength(0);
+
+  // From then on each new event is shown.
+  plugin.onGetHistory({ mode: false, items: [{ ...item, action_time: 1002, hash: "h3" }] });
+  expect(constructed).toHaveLength(1);
+});

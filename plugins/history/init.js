@@ -94,7 +94,11 @@ if(plugin.canChangeOptions())
 	plugin.onSetHistory = function()
 	{
 		if( plugin.isDesktopNotificationsEnabled() && !plugin.hstTimeout && plugin.historyRefresh )
+		{
+			// What happened while switched off goes to the table, not to the desktop.
+			plugin.catchUp = true;
 			plugin.historyRefresh();
+		}
 	}
 
 	plugin.setSettings = theWebUI.setSettings;
@@ -345,12 +349,13 @@ if(plugin.canChangeTabs() || plugin.canChangeColumns())
 				updated = true;
 				if( item.action_time > plugin.mark )
 					plugin.mark = item.action_time;
-				if(!d.mode && plugin.isDesktopNotificationsEnabled())
+				if(!d.mode && !plugin.catchUp && plugin.isDesktopNotificationsEnabled())
 				{
 	                        	plugin.showNotification(item);
 				}
 			}
 		}
+		plugin.catchUp = false;
 		if(updated)
 		{
 			table.refreshRows();
