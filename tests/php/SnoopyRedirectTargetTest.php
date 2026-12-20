@@ -232,6 +232,11 @@ $rejected = [
     // host is not what the response asked for.
     'no target at all' => 'URI:',
     'no target after Location' => 'Location:',
+    // Only SP and HTAB separate a field value from its colon (RFC 9110
+    // 5.6.3); any other byte there is the start of the target, and a control
+    // character in a target names no redirect.
+    'a vertical tab after the colon' => "Location:\x0b/next",
+    'a form feed after the colon' => "Location:\x0c/next",
 ];
 
 // The bound may not cost a redirect that works. These are legal targets, and
