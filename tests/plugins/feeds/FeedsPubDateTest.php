@@ -334,6 +334,36 @@ class FeedsPubDateTest extends TestCase
         );
     }
 
+    public function testItemTextReplacesOnlyCharactersForbiddenInXml10()
+    {
+        $text = "Café\t\x7F & < > \" '";
+        $torrents = $this->torrents;
+        $this->torrents = [
+            ['1111111111111111111111111111111111111111', "a\u{FFFE}b", '', 'VRS24mrkerc%0Cd', 'e%1Bf', "g\x0Bh"],
+            ['2222222222222222222222222222222222222222', $text, '', 'VRS24mrker' . $text, $text, $text],
+        ];
+        try {
+            list(, $output) = $this->feed(true);
+        } finally {
+            $this->torrents = $torrents;
+        }
+
+        $this->assertTrue(@simplexml_load_string($output) !== false, 'the entire feed is well-formed XML');
+        $escaped = "Café\t\x7F &amp; &lt; &gt; &quot; '";
+        foreach ([
+            "<title>a\u{FFFD}b</title>",
+            "<category>e\u{FFFD}f</category>",
+            "<legend>Tracker Status</legend>g\u{FFFD}h</fieldset>",
+            "<legend>Comment</legend>c\u{FFFD}d</fieldset>",
+            '<title>' . $escaped . '</title>',
+            '<category>' . $escaped . '</category>',
+            '<legend>Tracker Status</legend>' . $escaped . '</fieldset>',
+            '<legend>Comment</legend>' . $escaped . '</fieldset>',
+        ] as $fragment) {
+            $this->assertTrue(strpos($output, $fragment) !== false, 'the feed contains ' . $fragment);
+        }
+    }
+
     /**
      * rTorrent sends a backslash or a double quote in a comment as it is, as
      * it does in a name. The description prints the comment as rTorrent has
