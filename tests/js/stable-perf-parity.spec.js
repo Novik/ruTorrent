@@ -125,6 +125,56 @@ describe("dxSTable parity with the unoptimized table", () => {
     expect(document.getElementById("a").cells[1].textContent).toBe("7");
   });
 
+  it.each([1, 2])("repaints a row removed and re-added before sync when the row count is %i", (count) => {
+    const table = makeTable();
+    table.addRowById({ name: "a", size: 1 }, "a", null, null);
+    table.syncDOM();
+    const tr = document.getElementById("a");
+
+    table.removeRow("a");
+    table.addRowById({ name: "a2", size: 5 }, "a", null, null);
+    if (count === 2)
+      table.addRowById({ name: "b", size: 2 }, "b", null, null);
+    table.syncDOM();
+    expect(table.tBody[0].rows).toHaveLength(count);
+    expect(document.getElementById("a")).toBe(tr);
+    const firstSize = tr.cells[1].textContent;
+
+    table.setValue("a", 1, 7);
+    table.syncDOM();
+    expect([firstSize, tr.cells[1].textContent]).toEqual(["5", "7"]);
+  });
+
+  it("skips DOM lookups when removing a row that has never been drawn", () => {
+    const table = makeTable();
+    table.addRowById({ name: "a", size: 1 }, "a", null, null);
+    const lookup = jest.spyOn(document, "getElementById");
+    try {
+      table.removeRow("a");
+      expect(lookup).not.toHaveBeenCalled();
+    } finally {
+      lookup.mockRestore();
+    }
+  });
+
+  it("only releases ids of rows still in the table body", () => {
+    const table = makeTable();
+    table.addRowById({ name: "a", size: 1 }, "a", null, null);
+    table.addRowById({ name: "b", size: 2 }, "b", null, null);
+    table.syncDOM();
+    table.hideRow("a");
+    table.hideRow("b");
+    table.syncDOM();
+    const other = document.createElement("div");
+    other.id = "a";
+    document.body.appendChild(other);
+
+    table.removeRow("a");
+    table.removeRow("b");
+    expect(table.rows).toBe(0);
+    expect(other.id).toBe("a");
+  });
+
   it("re-measures the body height when the list grows without resize()", () => {
     const table = makeTable();
     for (let i = 0; i < 300; i++)
