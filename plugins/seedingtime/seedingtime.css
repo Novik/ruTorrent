@@ -7,15 +7,23 @@
    `background-color` from here is therefore hidden behind that image on the
    image themes, and replacing `background` outright would discard the theme's
    row styling. An inset shadow is painted above the row background and below
-   the row content, so one rule tints every theme, light or dark, and a theme
-   can restyle it through --seedingtime-highlight-color.
+   the row content, so one rule tints every theme, light or dark.
 
    This rule shades the whole row. When a single column is chosen instead, the
    list carries data-seedingtime-target and init.js adds the same shadow for
-   that column's cells only (plugin.targetCSS), so the colour variable applies
-   to both.
+   that column's cells only (plugin.targetCSS). Both take their colour from
+   --seedingtime-highlight-color, declared below.
 
    A selected row is left alone so the core/theme selection colour still wins. */
 .stable:not([data-seedingtime-target]) tbody tr[data-seedingtime-highlight="1"]:not(.selected) td {
-  box-shadow: inset 0 0 0 100vmax var(--seedingtime-highlight-color, rgba(255, 196, 0, 0.4)) !important;
+  box-shadow: inset 0 0 0 100vmax var(--seedingtime-highlight-color) !important;
+}
+
+/* The highlight colour, for both the whole row and a single column. To change
+   it, edit the value here, or set --seedingtime-highlight-color in a theme or
+   a user stylesheet: :where() gives this rule no specificity, so any rule
+   that sets the variable on :root, html, body or the list wins over it,
+   whichever stylesheet loads first. */
+:where(:root) {
+  --seedingtime-highlight-color: rgba(255, 196, 0, 0.4);
 }

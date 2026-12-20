@@ -30,11 +30,9 @@ window.theRequestManager = { map: (c) => c, addRequest: () => 1, removeRequest()
   el.textContent = readFileSync("../plugins/seedingtime/lang/en.js", "utf-8");
   document.head.appendChild(el);
 }
-{
-  const css = document.createElement("style");
-  css.textContent = readFileSync("../plugins/seedingtime/seedingtime.css", "utf-8");
-  document.head.appendChild(css);
-}
+const pluginCss = document.createElement("style");
+pluginCss.textContent = readFileSync("../plugins/seedingtime/seedingtime.css", "utf-8");
+document.head.appendChild(pluginCss);
 const plugin = (() => {
   const el = document.createElement("script");
   el.textContent =
@@ -288,5 +286,78 @@ describe("seedingtime highlight target setting", () => {
     theWebUI.settings[id] = "gone";
     theDialogManager.items.stg.beforeShow("stg");
     expect(document.getElementById(id).value).toBe("gone");
+  });
+});
+
+describe("seedingtime highlight colour", () => {
+  const yellow = "rgba(255, 196, 0, 0.4)";
+  const custom = "rgba(0, 128, 255, 0.5)";
+  const shipped = pluginCss.textContent;
+
+  // The colour a cell is painted with. jsdom computes the shadow but leaves
+  // var() in it, and does not inherit custom properties, so both are done
+  // here as the browser does them: the nearest ancestor-or-self that sets
+  // the property gives its value, else the var()'s fallback applies.
+  function inherited(el, name) {
+    for (; el; el = el.parentElement) {
+      const value = getComputedStyle(el).getPropertyValue(name).trim();
+      if (value) return value;
+    }
+    return "";
+  }
+  function paint(td) {
+    const shadow = getComputedStyle(td).boxShadow;
+    if (!shadow) return null;
+    const m = /var\((--[\w-]+)(?:,\s*(.*))?\)\s*$/.exec(shadow);
+    if (!m) return shadow;
+    return inherited(td, m[1]) || (m[2] ? m[2].trim() : null);
+  }
+
+  // The colour of an old torrent in whole-row mode and in single-column mode.
+  function painted() {
+    setTarget("");
+    addTorrents(10);
+    const row = paint(cellOf($$("H7"), "seedingtime"));
+    setTarget("addtime");
+    const column = paint(cellOf($$("H7"), "addtime"));
+    expect(paint(cellOf($$("H7"), "seedingtime"))).toBeNull();
+    return { row, column };
+  }
+
+  // jsdom has no specificity and orders sheets by insertion, so a theme
+  // loaded before the plugin, which only :where() lets win, is checked in a
+  // browser; here the theme's rule is added after the plugin's.
+  const themes = [];
+  function addThemeStyle(text) {
+    const el = document.createElement("style");
+    el.textContent = text;
+    document.head.appendChild(el);
+    themes.push(el);
+  }
+
+  afterEach(() => {
+    pluginCss.textContent = shipped;
+    for (const el of themes.splice(0)) document.head.removeChild(el);
+  });
+
+  it("paints both modes with the default colour", () => {
+    expect(painted()).toEqual({ row: yellow, column: yellow });
+  });
+
+  it("is written in one place, seedingtime.css, and nowhere else", () => {
+    const count = (text) => text.split(yellow).length - 1;
+    expect(count(shipped)).toBe(1);
+    expect(count(plugin.targetCSS("addtime"))).toBe(0);
+    expect(plugin.targetCSS("addtime")).toContain("var(--seedingtime-highlight-color)");
+  });
+
+  it("follows a colour changed in seedingtime.css in both modes", () => {
+    pluginCss.textContent = shipped.split(yellow).join(custom);
+    expect(painted()).toEqual({ row: custom, column: custom });
+  });
+
+  it.each([":root", "html", "body", ".stable"])("lets a theme set it on %s for both modes", (selector) => {
+    addThemeStyle(`${selector} { --seedingtime-highlight-color: ${custom}; }`);
+    expect(painted()).toEqual({ row: custom, column: custom });
   });
 });

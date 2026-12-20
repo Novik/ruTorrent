@@ -49,11 +49,12 @@ plugin.torrentRowAttr = function(torrent)
 // The row rule in seedingtime.css stays off while the torrent list carries
 // the target attribute; this rule then shades the one column's cells, found
 // by the column id every cell has (data-col), wherever the column was moved.
+// The colour is the one seedingtime.css declares.
 plugin.targetCSS = function(id)
 {
 	const v = '"' + String(id).replace(/["\\]/g, "\\$&") + '"';
 	return `.stable[${plugin.targetAttr}=${v}] tbody tr[${plugin.highlightAttr}="1"]:not(.selected) td[data-col=${v}]` +
-		" { box-shadow: inset 0 0 0 100vmax var(--seedingtime-highlight-color, rgba(255, 196, 0, 0.4)) !important; }";
+		" { box-shadow: inset 0 0 0 100vmax var(--seedingtime-highlight-color) !important; }";
 };
 
 // Rows keep their attribute whatever the target, so a change of target only
