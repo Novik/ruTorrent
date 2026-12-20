@@ -1679,6 +1679,15 @@ dxSTable.prototype.addRowById = function(ids, sId, icon, attr)
 	return this.addRow(cols, sId, icon, attr);
 }
 
+dxSTable.prototype._releaseRenderedRow = function(sId)
+{
+	// A replacement can reuse the id before the next DOM sync. Both paths
+	// in refreshRows() would otherwise keep the old cells unchanged.
+	const tr = document.getElementById(sId);
+	if (tr && tr.parentNode === (this._tBodyEl || this.tBody[0]))
+		tr.removeAttribute("id");
+}
+
 dxSTable.prototype.addRow = function(cols, sId, icon, attr)
 {
 	if ((attr && ('id' in attr) && attr.id !== sId) || cols.length !== this.cols)
@@ -1687,11 +1696,7 @@ dxSTable.prototype.addRow = function(cols, sId, icon, attr)
 		return false;
 	}
 	if (sId in this.rowdata) {
-		// The rendered row shows the old data and would be kept as it is
-		// (same id); free it so the next refresh rebuilds it.
-		const tr = document.getElementById(sId);
-		if (tr && tr.parentNode === (this._tBodyEl || this.tBody[0]))
-			tr.removeAttribute("id");
+		this._releaseRenderedRow(sId);
 	} else if (this._rowCount !== undefined) {
 		this._rowCount++;
 	}
@@ -1883,6 +1888,8 @@ dxSTable.prototype.removeRow = function(sId)
 {
 	if(!(sId in this.rowdata))
 		return;
+	if (this.rowdata[sId].fmtdata)
+		this._releaseRenderedRow(sId);
 	if (this.rowdata[sId].enabled)
 		this.viewRows--;
 	delete this.rowSel[sId];
