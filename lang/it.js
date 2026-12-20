@@ -296,6 +296,7 @@ var theUILang =
  addTorrentFailedURL		: "Aggiunta torrent fallita. Impossibile elaborare l'URL.",
  addTorrentFailedFile		: "Aggiunta torrent fallita. Il contenuto elaborato non è un file torrent valido.",
  addTorrentFailedDirectory	: "Aggiunta torrent fallita. E' stata specificata una cartella di download sbagliata.",
+ addTorrentMissingFiles		: "File selezionati: %2. Non elaborati: %1.",
  addTorrentDuplicate		: "The torrent is already loaded and was not added again.",
  plgLaunch			: "Lancia",
  plgLocked			: "Obbligatorio",

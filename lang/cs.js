@@ -295,6 +295,7 @@ var theUILang =
  addTorrentFailedURL		: "Failed to add torrent. Can't retrieve URL.",
  addTorrentFailedFile		: "Failed to add torrent. The retrieved content is not a valid torrent file.",
  addTorrentFailedDirectory	: "Failed to add torrent. Incorrect downloads directory was specified.",
+ addTorrentMissingFiles		: "Vybrané soubory: %2. Nezpracováno: %1.",
  addTorrentDuplicate		: "The torrent is already loaded and was not added again.",
  plgLaunch			: "Launch",
  plgLocked			: "Mandatory",

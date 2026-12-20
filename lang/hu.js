@@ -295,6 +295,7 @@ var theUILang =
  addTorrentFailedURL		: "Nem sikerült torrentet hozzáadni. Nem tudja lekérdezni az URL-t.",
  addTorrentFailedFile		: "A torrentet nem sikerült hozzáadni. Nem érvényes torrent fájl.",
  addTorrentFailedDirectory	: "A torrentet nem sikerült hozzáadni. Hibás vagy nemlétező letöltési könyvtár.",
+ addTorrentMissingFiles		: "A kijelölt %2 fájlból %1 feldolgozása sikertelen volt.",
  addTorrentDuplicate		: "The torrent is already loaded and was not added again.",
  plgLaunch			: "Indít",
  plgLocked			: "Kötelező",

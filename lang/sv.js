@@ -293,6 +293,7 @@ var theUILang =
  addTorrentFailedURL		: "Det gick inte att lägga till torrent. Kan inte hämta webbadress.",
  addTorrentFailedFile		: "Det gick inte att lägga till torrent. Hämtat innehåll är inte en giltig torrentfil.",
  addTorrentFailedDirectory	: "Det gick inte att lägga till torrent. Felaktig nedladdningskatalog har angetts.",
+ addTorrentMissingFiles		: "Valda filer: %2. Ej bearbetade: %1.",
  addTorrentDuplicate		: "The torrent is already loaded and was not added again.",
  plgLaunch			: "Starta",
  plgLocked			: "Obligatorisk",

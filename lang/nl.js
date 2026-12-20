@@ -295,6 +295,7 @@ var theUILang =
  addTorrentFailedURL		: "Fout bij toevoegen torrent: kan URL niet ophalen.",
  addTorrentFailedFile		: "Fout bij toevoegen torrent: opgehaalde informatie is geen geldig torrent-bestand.",
  addTorrentFailedDirectory	: "Fout bij toevoegen torrent: ongeldige downloadmap ingesteld.",
+ addTorrentMissingFiles		: "Geselecteerde bestanden: %2. Niet verwerkt: %1.",
  addTorrentDuplicate		: "The torrent is already loaded and was not added again.",
  plgLaunch			: "Launch",
  plgLocked			: "Mandatory",

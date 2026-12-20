@@ -293,6 +293,7 @@ var theUILang =
  addTorrentFailedURL		: "Failed to add torrent. Can't retrieve URL.",
  addTorrentFailedFile		: "Failed to add torrent. The retrieved content is not a valid torrent file.",
  addTorrentFailedDirectory	: "Failed to add torrent. Incorrect downloads directory was specified.",
+ addTorrentMissingFiles		: "所選的 %2 個檔案中有 %1 個無法處理。",
  addTorrentDuplicate		: "The torrent is already loaded and was not added again.",
  plgLaunch			: "Launch",
  plgLocked			: "Mandatory",

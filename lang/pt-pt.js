@@ -295,6 +295,7 @@ var theUILang =
  addTorrentFailedURL		: "Erro ao adicionar torrent. Não foi possivel recuperar a URL.",
  addTorrentFailedFile		: "Erro ao adicionar torrent. O conteudo recuperado não é um ficheiro torrent válido.",
  addTorrentFailedDirectory	: "Erro ao adicionar torrent. Especificado diretório incorreto de descarga.",
+ addTorrentMissingFiles		: "Ficheiros selecionados: %2. Não processados: %1.",
  addTorrentDuplicate		: "The torrent is already loaded and was not added again.",
  plgLaunch			: "Iniciar",
  plgLocked			: "Obrigatório",

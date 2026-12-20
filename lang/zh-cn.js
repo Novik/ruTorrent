@@ -295,6 +295,7 @@ var theUILang =
  addTorrentFailedURL		: "添加 torrent 失败. 无法取回 URL.",
  addTorrentFailedFile		: "添加 torrent 失败. 取得的文件不是有效的 torrent.",
  addTorrentFailedDirectory	: "添加 torrent 失败. 指定的下载文件夹无效.",
+ addTorrentMissingFiles		: "所选的 %2 个文件中有 %1 个未能处理。",
  addTorrentDuplicate		: "The torrent is already loaded and was not added again.",
  plgLaunch			: "运行",
  plgLocked			: "强制",

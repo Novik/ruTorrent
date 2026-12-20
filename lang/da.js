@@ -295,6 +295,7 @@ var theUILang =
  addTorrentFailedURL		: "Kunne ikke tilføje torrent. Kan ikke forbine til URL.",
  addTorrentFailedFile		: "Kunne ikke tilføje torrent. Den modtagende fil er ikke en valid torrent fil.",
  addTorrentFailedDirectory	: "Kunne ikke tilføje torrent. Ukorrekt download mappe var specificeret.",
+ addTorrentMissingFiles		: "Valgte filer: %2. Ikke behandlet: %1.",
  addTorrentDuplicate		: "The torrent is already loaded and was not added again.",
  plgLaunch			: "Start",
  plgLocked			: "Mandatory",

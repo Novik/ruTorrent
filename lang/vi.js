@@ -293,6 +293,7 @@ var theUILang =
  addTorrentFailedURL		: "Không thêm torrent được. Không thể tải được URL.",
  addTorrentFailedFile		: "Không thêm torrent được. Nội dung tải về không phải là tập tin torrent.",
  addTorrentFailedDirectory	: "Không thêm torrent được. Chọn sai thư mục tải về.",
+ addTorrentMissingFiles		: "Không thể xử lý %1 trong số %2 tập tin đã chọn.",
  addTorrentDuplicate		: "The torrent is already loaded and was not added again.",
  plgLaunch			: "Chạy",
  plgLocked			: "Bắt buộc",
