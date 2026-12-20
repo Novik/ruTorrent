@@ -77,8 +77,11 @@ final class RSSListFromCacheTest extends TestCase
     {
         $this->freshProfile();
         $url = $this->listen() . '/new';
+        $filters = new rRSSFilterList();
+        $filters->add(new rRSSFilter('All feeds', '', '', 1, ''));
+        (new rRSSManager())->setFilters($filters);
 
-        $run = $this->runPhp($this->actionCode(['mode' => 'add', 'url' => $url]), 'fresh item');
+        $run = $this->runPhp($this->actionCode(['mode' => 'add', 'url' => $url, 'label' => '  ']), 'fresh item');
 
         $this->assertTrue($run['served'], 'the new feed was fetched by the add request');
         $this->assertTrue($run['done'], 'the add request finished: ' . $run['summary']);
@@ -87,6 +90,16 @@ final class RSSListFromCacheTest extends TestCase
             $this->titlesByFeed($run['out']),
             'the add response lists the new feed with its items: ' . $run['out'],
         );
+        $manager = new rRSSManager();
+        $this->assertEquals(
+            'feed',
+            $manager->rssList->lst[md5($url)]['label'] ?? null,
+            'a blank label saves the channel title',
+        );
+        $this->assertTrue(
+            array_column($manager->getFilters(), 'hash', 'name') === ['All feeds' => ''],
+            'adding a feed leaves the filter set to all feeds',
+        );
     }
 
     public function testEditingAFeedToANewAddressFetchesItAtOnce()
@@ -94,6 +107,7 @@ final class RSSListFromCacheTest extends TestCase
         $this->freshProfile();
         $base = $this->listen();
         $this->seedFeed($base . '/old', true);
+        (new rRSSManager())->toggleStatus(md5($base . '/old'));
 
         $run = $this->runPhp(
             $this->actionCode(['mode' => 'edit', 'rss' => md5($base . '/old'), 'url' => $base . '/new', 'label' => 'x']),
@@ -101,11 +115,74 @@ final class RSSListFromCacheTest extends TestCase
         );
 
         $this->assertTrue($run['served'], 'the edited address was fetched by the edit request');
+        $this->assertTrue($run['done'] && !$this->contacted(), 'the edit finished after one request');
         $this->assertEquals(
             [$base . '/new' => ['fresh item']],
             $this->titlesByFeed($run['out']),
             'the edit response lists the feed at its new address with its items: ' . $run['out'],
         );
+        $manager = new rRSSManager();
+        $this->assertTrue($manager->getModified('groups') === false, 'editing an ungrouped feed writes no groups');
+        $old = new rRSS($base . '/old');
+        $this->assertTrue(!$manager->cache->get($old), 'the old cached feed is retired');
+        $this->assertEquals(
+            ['label' => 'x', 'auto' => 1, 'enabled' => 0, 'url' => $base . '/new'],
+            $manager->rssList->lst[md5($base . '/new')] ?? null,
+            'the edit keeps the disabled state and applies the new settings',
+        );
+    }
+
+    public function testTheFirstItemsAtTheNewAddressRunGroupFiltersOnlyForAnEnabledFeed()
+    {
+        foreach ([true, false] as $enabled) {
+            $this->freshProfile();
+            $base = $this->listen();
+            $group = $this->seedGroupedFeed($base);
+            if (!$enabled) {
+                (new rRSSManager())->toggleStatus(md5($base . '/old'));
+            }
+
+            // Let the filter record its match without downloading a torrent.
+            $run = $this->runPhp(
+                'require "plugins/rss/rss.php"; $rss_debug_enabled = "dry-run";' . $this->actionCode([
+                    'mode' => 'edit', 'rss' => md5($base . '/old'), 'url' => $base . '/new', 'label' => 'x',
+                ]),
+                'fresh item',
+            );
+
+            $this->assertTrue($run['done'] && $run['served'], 'the grouped feed was fetched: ' . $run['summary']);
+            $this->assertFeedReferences($base, '/new', $group, $run['out']);
+            $this->assertEquals(
+                $enabled,
+                isset((new rRSSManager())->history->filtersTime[1]),
+                'only an enabled feed runs the group filter during the edit',
+            );
+        }
+    }
+
+    public function testARejectedEditKeepsTheFeedItsItemsAndItsReferences()
+    {
+        foreach (['/gone' => 'cantFetchRSS', '/other' => 'rssAlreadyExist'] as $path => $error) {
+            $this->freshProfile();
+            $base = $this->listen();
+            $group = $this->seedGroupedFeed($base);
+            $this->closeListener();
+
+            $run = $this->runPhp($this->actionCode([
+                'mode' => 'edit', 'rss' => md5($base . '/old'), 'url' => $base . $path, 'label' => 'x',
+            ]));
+
+            $this->assertEquals(
+                [$base . $path => $error],
+                array_column($this->decode($run['out'])['errors'] ?? [], 'key', 'prm'),
+            );
+            $this->assertEquals(
+                [$base . '/old' => ['cached item'], $base . '/other' => ['cached item']],
+                $this->titlesByFeed($run['out']),
+                $error . ' leaves both cached feeds in the list',
+            );
+            $this->assertFeedReferences($base, '/old', $group, $run['out']);
+        }
     }
 
     public function testRefreshStillFetchesEveryFeed()
@@ -214,6 +291,43 @@ final class RSSListFromCacheTest extends TestCase
             ]];
             $this->assertTrue($manager->cache->set($rss), 'the stored copy is written');
         }
+    }
+
+    private function seedGroupedFeed($base)
+    {
+        $this->seedFeed($base . '/old', true);
+        $this->seedFeed($base . '/other', true);
+        $manager = new rRSSManager();
+        $old = md5($base . '/old');
+        $manager->addGroup('Both', [md5($base . '/other'), $old]);
+        $group = array_key_first($manager->groups->lst);
+        $manager->addGroup('Single', [$old]);
+        $filters = new rRSSFilterList();
+        $filters->add(new rRSSFilter('Direct', '', '', 1, $old));
+        $filter = new rRSSFilter('Group', '/^fresh item$/', '', 1, $group, 0, 1, '', '');
+        $filter->no = 1;
+        $filters->add($filter);
+        $manager->setFilters($filters);
+        return $group;
+    }
+
+    private function assertFeedReferences($base, $path, $group, $out)
+    {
+        $manager = new rRSSManager();
+        $hash = md5($base . $path);
+        $other = md5($base . '/other');
+        $groups = $manager->groups->getContents();
+        $this->assertEquals($groups, $this->decode($out)['groups'] ?? null, 'the response lists the saved groups');
+        $this->assertEquals(
+            ['Both' => [$other, $hash], 'Single' => [$hash]],
+            array_column($groups, 'lst', 'name'),
+            'both saved groups include ' . $path . ' in its original position',
+        );
+        $this->assertEquals(
+            ['Direct' => $hash, 'Group' => $group],
+            array_column($manager->getFilters(), 'hash', 'name'),
+            'the saved filters still select ' . $path . ' and its group',
+        );
     }
 
     private function actionCode(array $request)

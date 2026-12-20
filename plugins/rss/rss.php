@@ -1239,9 +1239,7 @@ class rRSSManager
                 return(true);
             } else {
                 $enabled = $this->rssList->getEnabled($rssOld);
-                $this->remove($hash);
-                $this->changeFiltersHash($hash, $rssNew->hash);
-                $this->add($rssURL, $rssLabel, $rssAuto, $enabled);
+                $this->addFeed($rssNew, $rssLabel, $rssAuto, $enabled, $hash);
             }
         }
     }
@@ -1255,27 +1253,7 @@ class rRSSManager
     }
     public function add($rssURL, $rssLabel = null, $rssAuto = 0, $enabled = 1)
     {
-        $rss = new rRSS($rssURL);
-        if (!$this->rssList->isExist($rss)) {
-            if ($this->tryFetch($rss)) {
-                if ($rssLabel) {
-                    $rssLabel = trim($rssLabel);
-                }
-                if (!$rssLabel || !strlen($rssLabel)) {
-                    if (array_key_exists('title', $rss->channel)) {
-                        $rssLabel = $rss->channel['title'];
-                    } else {
-                        $rssLabel = 'New RSS';
-                    }
-                }
-                $this->rssList->add($rss, $rssLabel, $rssAuto, $enabled);
-                $this->saveState(false);
-                $this->checkFilters($rss);
-                $this->saveHistory();
-            }
-        } else {
-            $this->rssList->addError("rssAlreadyExist", $rss->getMaskedURL());
-        }
+        $this->addFeed(new rRSS($rssURL), $rssLabel, $rssAuto, $enabled);
     }
     public function getTorrents($rss, $url, $isStart, $isAddPath, $directory, $label, $throttle, $ratio, $needFlush = true)
     {
@@ -1397,6 +1375,53 @@ class rRSSManager
     {
         global $rss_debug_enabled;
         return($rss_debug_enabled === 'dry-run');
+    }
+    private function addFeed($rss, $rssLabel, $rssAuto, $enabled, $oldHash = null)
+    {
+        if ($this->rssList->isExist($rss)) {
+            $this->rssList->addError("rssAlreadyExist", $rss->getMaskedURL());
+            return;
+        }
+        if (!$this->tryFetch($rss)) {
+            return;
+        }
+        if ($rssLabel) {
+            $rssLabel = trim($rssLabel);
+        }
+        if (!$rssLabel || !strlen($rssLabel)) {
+            if (array_key_exists('title', $rss->channel)) {
+                $rssLabel = $rss->channel['title'];
+            } else {
+                $rssLabel = 'New RSS';
+            }
+        }
+        $this->rssList->add($rss, $rssLabel, $rssAuto, $enabled);
+        // Keep both hashes listed while moving references: get() and loadFilters() prune unknown hashes.
+        $this->saveState(false);
+        if ($oldHash !== null) {
+            $this->changeFiltersHash($oldHash, $rss->hash);
+            $this->changeGroupsHash($oldHash, $rss->hash);
+            $this->remove($oldHash);
+        }
+        if ($enabled) {
+            $this->checkFilters($rss);
+        }
+        $this->saveHistory();
+    }
+    private function changeGroupsHash($oldHash, $newHash)
+    {
+        $changed = false;
+        foreach ($this->groups->lst as $group) {
+            foreach ($group->lst as $ndx => $member) {
+                if ($member === $oldHash) {
+                    $group->lst[$ndx] = $newHash;
+                    $changed = true;
+                }
+            }
+        }
+        if ($changed) {
+            $this->saveGroups();
+        }
     }
     // The feed as stored. When nothing is stored for it yet, a new one at the
     // address the list holds, so that fetching it stores it. False when there
