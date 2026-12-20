@@ -10,10 +10,13 @@ plugin.showNotification = function(item)
 	if(plugin.allStuffLoaded)
 	{
 		var notification = notify.createNotification( plugin.actionNames[item.action], { body: item.name, icon: { x16: 'images/favicon.ico', x32: 'images/favicon-32x32.png' } } );
-		setTimeout(function ()
+		if( theWebUI.history.autoclose != 0 )
 		{
-               		notification.close();
-                }, theWebUI.history.closeinterval*1000);
+			setTimeout(function ()
+			{
+				notification.close();
+			}, theWebUI.history.closeinterval*1000);
+		}
 	}
 }
 
