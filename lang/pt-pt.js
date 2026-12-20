@@ -204,6 +204,8 @@ var theUILang =
  NewView			: "Nova Vista",
  MoveView			: {base: "Mover vista", top: "Para o topo", up: "Para cima", down: "Para baixo", bottom: "Para o fundo"},
  RenameView			: "Mudar nome da vista",
+ RenameLabel			: "Rename label",
+ RenameLabelNamed		: "Rename label \"{label}\"...",
  RemoveActiveViews		: "Remover vistas ativas",
  SaveCurrentView		: "Guardar vista atual",
  showViewPanel			: "Mostrar Painel de Vistas",

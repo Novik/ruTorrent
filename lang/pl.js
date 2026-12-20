@@ -205,6 +205,8 @@ var theUILang =
  NewView			: "Nowy widok",
  MoveView			: {base: "Przenieś widok", top: "Początek", up: "Wyżej", down: "Niżej", bottom: "Koniec"},
  RenameView			: "Zmień nazwę widoku",
+ RenameLabel			: "Rename label",
+ RenameLabelNamed		: "Rename label \"{label}\"...",
  RemoveActiveViews		: "Usuń wybrane widoki",
  SaveCurrentView		: "Zapisz bieżący widok",
  showViewPanel			: "Pokaż panel Widoki",
