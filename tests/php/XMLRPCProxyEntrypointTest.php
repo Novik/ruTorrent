@@ -432,7 +432,8 @@ PHP,
     private function runUnreadable($door, $log)
     {
         return ExpectedDiagnostics::expect(
-            ['/^Warning: file_get_contents\(php:\/\/input\): failed to open stream: /i'],
+            ['/^Warning: file_get_contents\((?:php:\/\/input)?\): failed to open stream: '
+                . '("|&quot;)EntrypointUnreadableInput::stream_open\1 call failed /i'],
             function () use ($door, $log) {
                 return $this->runEntrypoint($door, 'unreadable', $log);
             },

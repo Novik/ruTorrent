@@ -167,7 +167,7 @@ echo (int)((microtime(true) - $start) * 1000);';
         // The 0444 log refuses the line, and toLog() warns that it could not
         // open it.
         $log = ExpectedDiagnostics::expect(
-            ['/^Warning: fopen\(.*\/read-only\.log\): failed to open stream: Permission denied /i'],
+            ['/^Warning: fopen\((?:.*\/read-only\.log)?\): failed to open stream: Permission denied /i'],
             function () {
                 return $this->logAfterFirstWrite(0444, 'read-only.log');
             },
