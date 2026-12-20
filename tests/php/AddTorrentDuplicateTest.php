@@ -1,6 +1,7 @@
 <?php
 
 require_once(__DIR__ . '/TestCase.php');
+require_once(__DIR__ . '/ExpectedDiagnostics.php');
 require_once(__DIR__ . '/FakeRtorrentDaemon.php');
 require_once(__DIR__ . '/RtorrentProbeFixture.php');
 require_once(__DIR__ . '/TestHttpServer.php');
@@ -18,9 +19,9 @@ require_once(__DIR__ . '/../../php/Torrent.php');
  * A load rtorrent refuses is the third outcome: no hash comes back at all,
  * so it is neither an addition nor a duplicate.
  *
- * addtorrent.php answers with a redirect whose result[] values are the
- * outcome, so it is served by PHP's built-in server, through a router that
- * points it at FakeRtorrentDaemon, and the Location header is what is read.
+ * PHP's built-in server runs addtorrent.php through a router that points
+ * it at FakeRtorrentDaemon. Read the results from the Location header or
+ * the JSON answer, including uploads where PHP dropped some files.
  */
 class AddTorrentDuplicateTest extends TestCase
 {
@@ -155,7 +156,7 @@ class AddTorrentDuplicateTest extends TestCase
     public function testRandomizingLeavesAPrivateTorrentsHashAlone()
     {
         $this->torrent($hash, true);
-        $results = $this->upload(true, ['one.torrent'], null, ['randomize_hash' => '1'], true);
+        $results = $this->upload(true, ['one.torrent'], null, ['randomize_hash' => '1'], ['private' => true]);
         $this->assertEquals($hash, $this->sentHash(), 'rtorrent was sent the private torrent with its own hash');
         $this->assertEquals(
             ['Duplicate'],
@@ -204,19 +205,71 @@ class AddTorrentDuplicateTest extends TestCase
     {
         $results = $this->upload(false, ['one.torrent', 'two.torrent'], null, ['json_results' => '1']);
         $this->assertEquals(['no redirect: ' . $this->response['body']], $results, 'no redirect is sent');
-        $this->assertTrue(
-            strpos($this->response['status'], ' 200 ') !== false,
-            'the upload is answered directly: ' . $this->response['status'],
-        );
-        $this->assertEquals(
-            ['results' => [
+        $this->assertJsonResults([
+            ['status' => 'Success', 'name' => 'one.torrent'],
+            ['status' => 'Duplicate', 'name' => 'two.torrent'],
+        ]);
+        $this->assertEquals(2, $this->loadCalls(), 'both uploads were sent');
+    }
+
+    public function testJsonResultsCountFilesDroppedByMaxFileUploads()
+    {
+        ExpectedDiagnostics::expect(['/^Warning: .*Maximum number of allowable file uploads has been exceeded/'], function () {
+            $this->upload(
+                false,
+                ['one.torrent', 'two.torrent', 'three.torrent', 'four.torrent'],
+                2,
+                ['json_results' => '1', 'torrent_file_count' => '4'],
+                ['ini' => ['-d', 'max_file_uploads=2']],
+            );
+        });
+        $this->assertJsonResults([
+            ['status' => 'Success', 'name' => 'one.torrent'],
+            ['status' => 'Duplicate', 'name' => 'two.torrent'],
+            ['status' => 'Failed', 'missing' => 2, 'selected' => 4],
+        ]);
+        $this->assertEquals(2, $this->loadCalls(), 'only the two received files were sent');
+    }
+
+    public function testJsonResultsCountAllFilesWhenPhpDiscardsTheBody()
+    {
+        // From PHP 8.6 the built-in server sends 413 before the script runs.
+        // Leave the POST unread there to give the script the same empty inputs.
+        $rejects = PHP_VERSION_ID >= 80600;
+        $warnings = $rejects ? [] : ['/^Warning: .*POST Content-Length of [0-9]+ bytes exceeds the limit/'];
+        ExpectedDiagnostics::expect($warnings, function () use ($rejects) {
+            $this->upload(false, ['one.torrent', 'two.torrent'], 0, [], [
+                'query' => '?json_results=1&torrent_file_count=2',
+                'ini' => ['-d', $rejects ? 'enable_post_data_reading=0' : 'post_max_size=128'],
+            ]);
+        });
+        $this->assertJsonResults([['status' => 'Failed', 'missing' => 2, 'selected' => 2]]);
+        $this->assertEquals(0, $this->loadCalls(), 'no file was sent');
+    }
+
+    public function testFilesOverUploadMaxFilesizeAlreadyHaveTheirOwnResults()
+    {
+        $this->upload(false, ['one.torrent', 'two.torrent'], 0, [], [
+            'query' => '?json_results=1&torrent_file_count=2',
+            'ini' => ['-d', 'upload_max_filesize=1'],
+        ]);
+        $this->assertJsonResults([
+            ['status' => 'Failed', 'name' => 'one.torrent'],
+            ['status' => 'Failed', 'name' => 'two.torrent'],
+        ]);
+    }
+
+    public function testJsonResultsIgnoreInvalidCountsAndReportOnlyAShortfall()
+    {
+        foreach (['2', '1', '3x', "3\n", '1000000000', ['3']] as $count) {
+            $this->upload(false, ['one.torrent', 'two.torrent'], null, [], [
+                'query' => '?json_results=1&' . http_build_query(['torrent_file_count' => $count]),
+            ]);
+            $this->assertJsonResults([
                 ['status' => 'Success', 'name' => 'one.torrent'],
                 ['status' => 'Duplicate', 'name' => 'two.torrent'],
-            ]],
-            json_decode($this->response['body'], true),
-            'every item is answered in order: ' . $this->response['body'],
-        );
-        $this->assertEquals(2, $this->loadCalls(), 'both uploads were sent');
+            ]);
+        }
     }
 
     public function testJsonResultsAnswersEveryUrlWithItsName()
@@ -228,6 +281,7 @@ class AddTorrentDuplicateTest extends TestCase
             2,
             'application/x-www-form-urlencoded',
             'json_results=1&url=' . rawurlencode($loaded . "\n" . $fresh),
+            ['query' => '?torrent_file_count=3'],
         );
         $this->assertEquals(
             ['results' => [
@@ -271,11 +325,23 @@ class AddTorrentDuplicateTest extends TestCase
     /** A request without json_results is still answered with the redirect. */
     public function testWithoutJsonResultsTheUploadIsStillRedirected()
     {
-        $results = $this->upload(false, ['one.torrent', 'two.torrent']);
+        $results = $this->upload(false, ['one.torrent', 'two.torrent'], null, [], ['query' => '?torrent_file_count=3']);
         $this->assertEquals(['Success', 'Duplicate'], $results, 'the redirect carries both results');
         $this->assertTrue(
             strpos($this->response['status'], ' 302 ') !== false,
             'with a redirect: ' . $this->response['status'],
+        );
+    }
+
+    private function assertJsonResults($items)
+    {
+        $this->assertTrue(
+            strpos($this->response['status'], ' 200 ') !== false,
+            'the upload is answered directly: ' . $this->response['status'],
+        );
+        $this->assertTrue(
+            json_decode($this->response['body'], true) === ['results' => $items],
+            'expected ' . json_encode($items) . ' in order, got ' . $this->response['body'],
         );
     }
 
@@ -311,7 +377,7 @@ class AddTorrentDuplicateTest extends TestCase
      * answers an accepted one, or the list of reply entries to answer them
      * with when the answer itself is the subject.
      */
-    private function add($loaded, $loads, $contentType, $body)
+    private function add($loaded, $loads, $contentType, $body, $options = [])
     {
         $this->stop();
         $root = realpath(__DIR__ . '/../..');
@@ -338,8 +404,10 @@ class AddTorrentDuplicateTest extends TestCase
             . 'require(' . var_export($root . '/php/addtorrent.php', true) . ");\n"
             . "return true;\n");
 
-        $this->server = TestHttpServer::start($this->base, [], PhpProcess::sameIni(), $router);
-        $response = TestHttpServer::rawPost($this->server->port(), '/php/addtorrent.php', $body, $contentType);
+        $args = array_merge(PhpProcess::sameIni(), $options['ini'] ?? []);
+        $this->server = TestHttpServer::start($this->base, [], $args, $router);
+        $path = '/php/addtorrent.php' . ($options['query'] ?? '');
+        $response = TestHttpServer::rawPost($this->server->port(), $path, $body, $contentType);
         $this->response = $response;
         if (!isset($response['headers']['location'])
             || !preg_match('`^[^?]*\?(.*)$`', $response['headers']['location'], $location)) {
@@ -362,12 +430,12 @@ class AddTorrentDuplicateTest extends TestCase
         }));
     }
 
-    private function upload($loaded, $names, $loads = null, $fields = [], $private = false)
+    private function upload($loaded, $names, $loads = null, $fields = [], $options = [])
     {
         foreach ($this->kept() as $file) {
             unlink($this->base . '/profile/torrents/' . $file);
         }
-        $torrent = $this->torrent($hash, $private);
+        $torrent = $this->torrent($hash, $options['private'] ?? false);
         $boundary = 'dup' . md5($torrent);
         $body = '';
         foreach ($fields as $field => $value) {
@@ -385,6 +453,7 @@ class AddTorrentDuplicateTest extends TestCase
             $loads === null ? count($names) : $loads,
             'multipart/form-data; boundary=' . $boundary,
             $body,
+            $options,
         );
     }
 

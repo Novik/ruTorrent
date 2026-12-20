@@ -105,7 +105,7 @@ describe("the file upload", () => {
   it("posts the form's own fields, multipart, asking for every result as json", () => {
     expect(requests).toHaveLength(1);
     const { url, init } = requests[0];
-    expect(url).toBe("http://localhost/php/addtorrent.php?torrents_start_stopped=1&dir_edit=%2Fdownloads%2Fnew");
+    expect(url).toBe("http://localhost/php/addtorrent.php?torrents_start_stopped=1&dir_edit=%2Fdownloads%2Fnew&json_results=1&torrent_file_count=1");
     expect(init.method).toBe("POST");
     expect(init.credentials).toBe("same-origin");
     expect(init.body).toBeInstanceOf(FormData);
@@ -170,6 +170,34 @@ describe("the file upload", () => {
     expect(notes).toEqual([[hostile + " - " + theUILang.addTorrentFailedFile, "error"]]);
     expect(window.__xss).toBeUndefined();
     expect(document.querySelector("img")).toBeNull();
+  });
+});
+
+describe("an incomplete file upload", () => {
+  it("counts the selection in the query and shows the missing files after the received ones", async () => {
+    select(["one.torrent", "two.torrent", "three.torrent"]);
+    $("#addtorrent").triggerHandler("submit");
+    expect(requests[0].url).toBe("http://localhost/php/addtorrent.php?json_results=1&torrent_file_count=3");
+    await answer(requests[0], JSON.stringify({ results: [
+      { status: "Success", name: "one.torrent" },
+      { status: "Failed", missing: 2, selected: 3 },
+    ] }));
+    expect(notes).toEqual([
+      ["one.torrent - " + theUILang.addTorrentSuccess, "success"],
+      ["Selected files: 3. Not processed: 2.", "error"],
+    ]);
+  });
+
+  it("shows the counts only for a failure with both counts", () => {
+    expect(addTorrentResults({ results: [
+      { status: "Failed", missing: 1 },
+      { status: "Failed", selected: 2 },
+      { status: "Success", missing: 1, selected: 2 },
+    ] })).toEqual([
+      { text: theUILang.addTorrentFailed, kind: "error" },
+      { text: theUILang.addTorrentFailed, kind: "error" },
+      { text: theUILang.addTorrentSuccess, kind: "success" },
+    ]);
   });
 });
 

@@ -297,6 +297,7 @@ var theUILang =
  addTorrentFailedURL		: "Ошибка добавления закачки. Невозможно получить файл по заданному URL.",
  addTorrentFailedFile		: "Ошибка добавления закачки. Полученный контент не является корректным torrent файлом.",
  addTorrentFailedDirectory	: "Ошибка добавления закачки. Задана некорректная директория.",
+ addTorrentMissingFiles		: "Выбрано файлов: %2. Не обработано: %1.",
  addTorrentDuplicate		: "The torrent is already loaded and was not added again.",
  plgLaunch			: "Запуск",
  plgLocked			: "Обязателен",

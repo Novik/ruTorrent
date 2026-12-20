@@ -1096,12 +1096,15 @@ function noty(msg, status, noTime) {
 // with a TypeError before sending anything. The browser still sends the
 // credentials it was given for the page, as it does for every other request
 // to the same origin. An address that cannot be parsed is returned as it
-// is, for fetch() to report.
-function fetchURL(url) {
+// is, for fetch() to report. Append an optional query without re-encoding
+// parameters already in the address.
+function fetchURL(url, query) {
 	try {
 		const address = new URL(url, document.baseURI);
 		address.username = "";
 		address.password = "";
+		if(query)
+			address.search += (address.search && !address.search.endsWith("&") ? "&" : "") + query;
 		return(address.href);
 	} catch(e) {
 		return(url);
@@ -1118,7 +1121,10 @@ function fetchURL(url) {
 function uploadTorrentForm(form, done) {
 	var data = new FormData(form);
 	data.append("json_results", "1");
-	return(fetch(fetchURL(form.action), {
+	// Keep both values when PHP discards an oversized POST body.
+	var count = form.elements["torrent_file[]"]?.files?.length;
+	var query = count ? "json_results=1&torrent_file_count=" + count : "";
+	return(fetch(fetchURL(form.action, query), {
 		method: "POST",
 		body: (form.enctype == "multipart/form-data") ? data : new URLSearchParams(data),
 		credentials: "same-origin",
@@ -1135,12 +1141,12 @@ function uploadTorrentForm(form, done) {
 	}).then(done));
 }
 
-// One {text, kind} per item of php/addtorrent.php's json_results answer,
-// worded and styled as its result page words them: the name and " - " when
-// the item has one, then theUILang["addTorrent" + status]; "success",
-// "alert" for a duplicate, "error" for the rest. Names stay data; the caller
-// renders them through noty() or the mobile plugin's showAlert(), and both
-// escape. An answer with no result -- the origin check's 403, the web
+// One {text, kind} per item of php/addtorrent.php's json_results answer.
+// Apart from the count of missing files, this follows the result page:
+// the name and " - " when present, then theUILang["addTorrent" + status];
+// "success" for an addition, "alert" for a duplicate, "error" for the rest.
+// Names stay data. Both noty() and the mobile plugin's showAlert() escape
+// them. An answer with no result -- the origin check's 403, the web
 // server's 413 or 5xx page, a lost connection, a body that is not the json
 // asked for -- becomes one error, so an upload never ends without a message.
 function addTorrentResults(answer) {
@@ -1149,6 +1155,13 @@ function addTorrentResults(answer) {
 		answer.results.forEach(function(item) {
 			if(!item || (typeof item.status !== "string"))
 				return;
+			if(item.status === "Failed" && Number.isInteger(item.missing) && Number.isInteger(item.selected)) {
+				results.push({
+					text: theUILang.addTorrentMissingFiles.replace("%1", item.missing).replace("%2", item.selected),
+					kind: "error",
+				});
+				return;
+			}
 			results.push({
 				text: String(((typeof item.name === "string") ? item.name + " - " : "") + theUILang["addTorrent" + item.status]),
 				kind: (item.status == "Success") ? "success" : ((item.status == "Duplicate") ? "alert" : "error"),

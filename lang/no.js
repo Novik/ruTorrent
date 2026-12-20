@@ -297,6 +297,7 @@ var theUILang =
  addTorrentFailedURL		: "Klarte ikke å legge til torrent. Kan ikke hente URL.",
  addTorrentFailedFile		: "Klarte ikke å legge til torrent. Hentet innhold er ikke en gyldig torrent.",
  addTorrentFailedDirectory	: "Klarte ikke å legge til torrent. Feil nedlastingsmappe oppgitt.",
+ addTorrentMissingFiles		: "Valgte filer: %2. Ikke behandlet: %1.",
  addTorrentDuplicate		: "Torrenten er allerede lastet inn og ble ikke lagt til igjen.",
  plgLaunch			: "Kjør",
  plgLocked			: "Obligatorisk",

@@ -82,7 +82,10 @@ if (isset($_REQUEST['result'])) {
     // and rTorrent::sendMagnet() for the plugins that build one in php.
     $addition = null;
     $loaded = rTorrent::loadedHashes();
+    $selected = $_REQUEST['torrent_file_count'] ?? null;
+    $jsonResults = isset($_REQUEST['json_results']);
     if (empty($uploaded_files)) {
+        $files = [];
         if (isset($_FILES['torrent_file'])) {
             if (is_array($_FILES['torrent_file']['name'])) {
                 for ($i = 0; $i < count($_FILES['torrent_file']['name']); ++$i) {
@@ -146,6 +149,16 @@ if (isset($_REQUEST['result'])) {
                 }
             }
         }
+        // PHP drops file parts beyond max_file_uploads and can discard the
+        // whole body at post_max_size. Count received files, even failed ones.
+        if ($jsonResults && !isset($_REQUEST['url']) && is_string($selected)
+            && preg_match('/^[0-9]{1,9}$/D', $selected) && ((int) $selected > count($files))) {
+            $uploaded_files[] = [
+                'status' => 'Failed',
+                'missing' => (int) $selected - count($files),
+                'selected' => (int) $selected,
+            ];
+        }
     }
     $query = '';
     $answer = [];
@@ -185,7 +198,7 @@ if (isset($_REQUEST['result'])) {
             }
         }
         $query .= ('result[]=' . $file['status'] . '&');
-        $item = [ 'status' => $file['status'] ];
+        $item = isset($file['missing']) ? $file : [ 'status' => $file['status'] ];
         if (isset($file['name'])) {
             $query .= ('name[]=' . rawurlencode($file['name']) . '&');
             $item['name'] = UTF::display($file['name']);
@@ -197,7 +210,7 @@ if (isset($_REQUEST['result'])) {
     // {"results":[{"status":"Success","name":"x.torrent"},...]}, where name is
     // present whenever the redirect below would carry one. Without it the
     // upload is redirected to the result branch above, as json=1 when asked.
-    if (isset($_REQUEST['json_results'])) {
+    if ($jsonResults) {
         CachedEcho::send(
             json_encode(
                 [ 'results' => $answer ],

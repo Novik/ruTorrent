@@ -297,6 +297,7 @@ var theUILang =
  addTorrentFailedURL		: "টরেন্ট যুক্ত করতে ব্যর্থ হয়েছে। URL পুনরুদ্ধার করা যাচ্ছে না।",
  addTorrentFailedFile		: "টরেন্ট যুক্ত করতে ব্যর্থ হয়েছে। পুনরুদ্ধার করা বিষয়বস্তু একটি বৈধ টরেন্ট ফাইল নয়।",
  addTorrentFailedDirectory	: "টরেন্ট যুক্ত করতে ব্যর্থ হয়েছে। ভুল ডাউনলোড ডিরেক্টরি উল্লেখ করা হয়েছে।",
+ addTorrentMissingFiles		: "নির্বাচিত %2টি ফাইলের মধ্যে %1টি প্রক্রিয়া করা যায়নি।",
  addTorrentDuplicate		: "The torrent is already loaded and was not added again.",
  plgLaunch			: "চালু করুন",
  plgLocked			: "বাধ্যতামূলক",

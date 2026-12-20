@@ -297,6 +297,7 @@ var theUILang =
  addTorrentFailedURL : "Torrent eklenemedi. URL alınamıyor.",
  addTorrentFailedFile : "Torrent eklenemedi. Alınan içerik geçerli bir torrent dosyası değil.",
  addTorrentFailedDirectory : "Torrent eklenemedi. Hatalı indirme dizini belirtildi.",
+ addTorrentMissingFiles		: "Seçilen %2 dosyadan %1 tanesi işlenemedi.",
  addTorrentDuplicate		: "The torrent is already loaded and was not added again.",
  plgLaunch			: "Başlat",
  plgLocked			: "Zorunlu",
