@@ -244,6 +244,10 @@ $kept = [
     'an encoded space' => ['Location: /two%20words', '/two%20words'],
     'a percent sign' => ['Location: /100%25', '/100%25'],
     'a header behind an LF' => ["Location: /next\nX-Injected: 1", '/next'],
+    'a Location without a space' => ['Location:/next', '/next'],
+    'a Location with two spaces' => ['Location:  /next', '/next'],
+    'a lowercase location with a tab' => ["location:\t/next", '/next'],
+    'a URI with a space' => ['URI: /next', '/next'],
 ];
 
 // The curl transport hands the url to curl as a command-line argument, and

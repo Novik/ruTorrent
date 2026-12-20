@@ -490,7 +490,7 @@ class Snoopy
             // if a header begins with Location: or URI:, set the redirect
             if (preg_match("/^(Location:|URI:|Refresh:)/i", $currentHeader)) {
                 // get URL portion of the redirect
-                if (!preg_match("/^(Location:|URI:)\s+(.*)/i", chop($currentHeader), $matches)) {
+                if (!preg_match('/^(Location:|URI:)[ \t]*(.*)/i', chop($currentHeader), $matches)) {
                     preg_match("/(^Refresh:\s+\d+\s*;\s*url\s*=\s*)(.*)/i", chop($currentHeader), $matches);
                 }
                 $target = $this->redirectTargetFrom($matches);
@@ -525,7 +525,7 @@ class Snoopy
                 $this->response_code = $currentHeader;
             }
 
-            if (preg_match("/Content-Encoding: gzip/i", $currentHeader)) {
+            if (preg_match('/^Content-Encoding:[ \t]*gzip/i', $currentHeader)) {
                 $is_gzipped = true;
             }
 
@@ -754,7 +754,7 @@ class Snoopy
                 // if a header begins with Location: or URI:, set the redirect
                 if (preg_match("/^(Location:|URI:|Refresh:)/i", $header)) {
                     // get URL portion of the redirect
-                    if (!preg_match("/^(Location: |URI:)(.*)/i", chop($header), $matches)) {
+                    if (!preg_match('/^(Location:|URI:)[ \t]*(.*)/i', chop($header), $matches)) {
                         preg_match("/(^Refresh:\s+\d+\s*;\s*url\s*=\s*)(.*)/i", chop($header), $matches);
                     }
 
@@ -797,7 +797,7 @@ class Snoopy
                         $this->status = $match[1];
                     }
                 }
-                if (preg_match("/Content-Encoding: gzip/i", $header)) {
+                if (preg_match('/^Content-Encoding:[ \t]*gzip/i', $header)) {
                     $is_gzipped = true;
                 }
                 $this->headers[] = $header;
