@@ -150,6 +150,7 @@ class rHistory
             "finish" => 1,
             "deletion" => 1,
             "limit" => 300,
+            "desktop_enabled" => 1,
             "autoclose" => 1,
             "closeinterval" => 5,
             "pushbullet_enabled" => 0,
@@ -164,6 +165,9 @@ class rHistory
         $cache = new rCache();
         $ar = new rHistory();
         if ($cache->get($ar)) {
+            if (!array_key_exists("desktop_enabled", $ar->log)) {
+                $ar->log["desktop_enabled"] = 1;
+            }
             if (!array_key_exists("autoclose", $ar->log)) {
                 $ar->log["autoclose"] = 1;
                 $ar->log["closeinterval"] = 5;

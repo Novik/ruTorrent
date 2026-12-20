@@ -25,6 +25,13 @@ plugin.isNotificationsSupported = function()
 	return( (plugin.allStuffLoaded && !notify.isSupported) ? false : notify.permissionLevel() );
 }
 
+plugin.isDesktopNotificationsEnabled = function()
+{
+	return( plugin.allStuffLoaded &&
+		(plugin.isNotificationsSupported() === notify.PERMISSION_GRANTED) &&
+		(theWebUI.history.desktop_enabled != 0) );
+}
+
 plugin.rebuildNotificationsPage = function() {
 	if (plugin.allStuffLoaded) {
 		const state = plugin.isNotificationsSupported();
@@ -53,6 +60,7 @@ if(plugin.canChangeOptions())
 			$$('history_addition').checked = ( theWebUI.history.addition != 0 );
 			$$('history_finish').checked = ( theWebUI.history.finish != 0 );
 			$$('history_deletion').checked = ( theWebUI.history.deletion != 0 );
+			$$('not_enabled').checked = ( theWebUI.history.desktop_enabled != 0 );
 			$$('not_autoclose').checked = ( theWebUI.history.autoclose != 0 );
 			$('#not_closeinterval').val( theWebUI.history.closeinterval );
 			$('#history_limit').val( theWebUI.history.limit );
@@ -62,7 +70,7 @@ if(plugin.canChangeOptions())
 			$$('pushbullet_finish').checked = ( theWebUI.history.pushbullet_finish != 0 );
 			$$('pushbullet_deletion').checked = ( theWebUI.history.pushbullet_deletion != 0 );
 
-			$('#not_autoclose').trigger('change');
+			$('#not_enabled').trigger('change');
 			$('#pushbullet_enabled').trigger('change');
 
 			plugin.rebuildNotificationsPage();
@@ -75,6 +83,7 @@ if(plugin.canChangeOptions())
 		return(	($$('history_addition').checked != ( theWebUI.history.addition != 0 )) ||
 			($$('history_finish').checked != ( theWebUI.history.finish != 0 )) ||
 			($$('history_deletion').checked != ( theWebUI.history.deletion != 0 )) ||
+			($$('not_enabled').checked != ( theWebUI.history.desktop_enabled != 0 )) ||
 			($$('not_autoclose').checked != ( theWebUI.history.autoclose != 0 )) ||
 			($('#not_closeinterval').val() != theWebUI.history.closeinterval) ||
 			($('#history_limit').val() != theWebUI.history.limit) ||
@@ -85,12 +94,22 @@ if(plugin.canChangeOptions())
 			($('#pushbullet_key').val() != theWebUI.history.pushbullet_key));
 	}
 
+	plugin.onSetHistory = function()
+	{
+		if( plugin.isDesktopNotificationsEnabled() && !plugin.hstTimeout && plugin.historyRefresh )
+		{
+			// What happened while switched off goes to the table, not to the desktop.
+			plugin.catchUp = true;
+			plugin.historyRefresh();
+		}
+	}
+
 	plugin.setSettings = theWebUI.setSettings;
 	theWebUI.setSettings = function()
 	{
 		plugin.setSettings.call(this);
 		if( plugin.enabled && this.historyWasChanged() )
-			this.request( "?action=sethistory" );
+			this.request( "?action=sethistory", [plugin.onSetHistory, plugin] );
 	}
 
 	rTorrentStub.prototype.sethistory = function()
@@ -98,6 +117,7 @@ if(plugin.canChangeOptions())
 		this.content = "cmd=set&addition=" + ( $$('history_addition').checked ? '1' : '0' ) +
 			"&deletion=" + ( $$('history_deletion').checked  ? '1' : '0' ) +
 			"&finish=" + ( $$('history_finish').checked  ? '1' : '0' ) +
+			"&desktop_enabled=" + ( $$('not_enabled').checked ? '1' : '0' ) +
 			"&closeinterval=" + $('#not_closeinterval').val() +
 			"&autoclose=" + ( $$('not_autoclose').checked  ? '1' : '0' ) +
 			"&limit=" + $('#history_limit').val() +
@@ -332,19 +352,20 @@ if(plugin.canChangeTabs() || plugin.canChangeColumns())
 				updated = true;
 				if( item.action_time > plugin.mark )
 					plugin.mark = item.action_time;
-				if(!d.mode && plugin.allStuffLoaded && (plugin.isNotificationsSupported()===notify.PERMISSION_GRANTED))
+				if(!d.mode && !plugin.catchUp && plugin.isDesktopNotificationsEnabled())
 				{
 	                        	plugin.showNotification(item);
 				}
 			}
 		}
+		plugin.catchUp = false;
 		if(updated)
 		{
 			table.refreshRows();
 			if(table.sortId)
 				table.Sort();
 		}
-		if((theWebUI.activeView=='history') || (plugin.allStuffLoaded && (plugin.isNotificationsSupported()===notify.PERMISSION_GRANTED)))
+		if((theWebUI.activeView=='history') || plugin.isDesktopNotificationsEnabled())
 		{
 			plugin.hstTimeout = window.setTimeout(plugin.historyRefresh,theWebUI.settings["webui.update_interval"]);
 		}
@@ -471,6 +492,20 @@ plugin.onLangLoaded = function() {
 						),
 					),
 					$("<div>").attr({id:"notifParam"}).addClass("row").append(
+						$("<div>").addClass("col-12").append(
+							$("<input>")
+								.attr({type:"checkbox", id:"not_enabled"})
+								.on("change", (ev) => {
+									linked(ev.target, 0, ["not_autoclose"]);
+									if (ev.target.checked)
+										$("#not_autoclose").trigger("change");
+									else
+										linked(ev.target, 0, ["not_closeinterval"]);
+								}),
+							$("<label>")
+								.attr({for:"not_enabled"})
+								.text(theUILang.Enabled),
+						),
 						$("<div>").addClass("col-12 col-md-6").append(
 							$("<input>")
 								.attr({type:"checkbox", id:"not_autoclose"})
