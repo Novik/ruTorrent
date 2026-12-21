@@ -176,6 +176,25 @@ foreach (['socket' => 'http', 'curl' => 'https'] as $transport => $scheme) {
         finalSame($body, $client->results, 'Final gzip is still decoded');
         finalSame(true, in_array("0\r\n", $client->headers, true), 'A literal zero header is kept');
     };
+    foreach ([
+        'without space' => ['Content-Encoding:gzip', gzencode('decoded'), true, 'decoded'],
+        'with spaces and tab' => ["content-encoding: \tgzip", gzencode('decoded'), true, 'decoded'],
+        'list with identity' => ['Content-Encoding: gzip, identity', gzencode('decoded'), true, 'decoded'],
+        'list with empty element' => ['Content-Encoding: gzip,', gzencode('decoded'), true, 'decoded'],
+        'unhandled list' => ['Content-Encoding: gzip, br', 'not-gzip-body-bytes', false, ''],
+        'prefixed header' => ['X-Foo-Content-Encoding: gzip', 'plain', true, 'plain'],
+        'space before colon' => ['Content-Encoding : gzip', 'plain', true, 'plain'],
+    ] as $label => $case) {
+        $tests[$transport . ' parses Content-Encoding ' . $label] = function () use ($transport, $url, $case) {
+            $client = finalClient($transport, [["HTTP/1.1 200 OK\r\n" . $case[0] . "\r\n\r\n", $case[1]]]);
+            finalSame($case[2], $client->fetch($url), 'Fetch result for ' . $case[0]);
+            finalSame($case[3], $client->results, 'Response body for ' . $case[0]);
+            if (!$case[2]) {
+                finalSame(Snoopy::RESPONSE_BODY_FAILED, $client->status, 'Refusal status for ' . $case[0]);
+                finalSame('invalid-or-oversized-gzip', $client->error, 'Refusal reason for ' . $case[0]);
+            }
+        };
+    }
 }
 // The cap bounds the socket reader. The curl path hands over curl's dump, and
 // curl stops a stream of 1xx blocks by its own header limit or by -m.

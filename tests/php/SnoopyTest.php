@@ -475,6 +475,20 @@ $tests = [
             'Blocked redirect must name the offending address, got: ' . $client->error,
         );
     },
+    'a redirect into a private address is blocked without a space after the colon' => function () {
+        snoopyRespondWith('HTTP/1.1 302 Found\r\nLocation:\thttp://127.0.0.1/secret\r\n');
+        $client = new SnoopyResolvesToPublic();
+        $client->block_private = true;
+        snoopyAssertSame(
+            false,
+            $client->fetch('https://tracker.test/start'),
+            'Redirect to a private address was followed',
+        );
+        snoopyAssertTrue(
+            strpos($client->error, '127.0.0.1') !== false,
+            'Blocked redirect must name the offending address, got: ' . $client->error,
+        );
+    },
     // A Location like "//host/path" is a network-path reference (RFC 3986
     // 4.2): it carries its own authority and inherits only the scheme. Kinozal
     // answers exactly that to a guest download, and resolving it against the

@@ -232,6 +232,11 @@ $rejected = [
     // host is not what the response asked for.
     'no target at all' => 'URI:',
     'no target after Location' => 'Location:',
+    // Only SP and HTAB separate a field value from its colon (RFC 9110
+    // 5.6.3); any other byte there is the start of the target, and a control
+    // character in a target names no redirect.
+    'a vertical tab after the colon' => "Location:\x0b/next",
+    'a form feed after the colon' => "Location:\x0c/next",
 ];
 
 // The bound may not cost a redirect that works. These are legal targets, and
@@ -244,6 +249,10 @@ $kept = [
     'an encoded space' => ['Location: /two%20words', '/two%20words'],
     'a percent sign' => ['Location: /100%25', '/100%25'],
     'a header behind an LF' => ["Location: /next\nX-Injected: 1", '/next'],
+    'a Location without a space' => ['Location:/next', '/next'],
+    'a Location with two spaces' => ['Location:  /next', '/next'],
+    'a lowercase location with a tab' => ["location:\t/next", '/next'],
+    'a URI with a space' => ['URI: /next', '/next'],
 ];
 
 // The curl transport hands the url to curl as a command-line argument, and
