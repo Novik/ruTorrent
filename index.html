@@ -142,7 +142,7 @@
 			import * as catModule from "./js/category-list.js";
 			window.__rutorrentModules = [bgModule, catModule];
 			if (typeof loadUILang === "function") {
-				window.__uiLangReady = new Promise((resolve) => loadUILang(resolve));
+				window.__uiLangReady = window.__uiLangReady || new Promise((resolve) => loadUILang(resolve));
 			}
 			if (typeof window.__bootWebUI === "function") {
 				window.__bootWebUI();
