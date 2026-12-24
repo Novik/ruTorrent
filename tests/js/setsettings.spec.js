@@ -1286,6 +1286,40 @@ describe("the options save request", () => {
 		expect(params.getAll("v")).toStrictEqual(["2"]);
 	});
 
+	function lastValue(request) {
+		const xml = new DOMParser().parseFromString(request, "application/xml");
+		expect(xml.querySelector("parsererror")).toBeNull();
+		return Array.from(xml.querySelectorAll("value")).pop().textContent;
+	}
+
+	it.each(["/downloads/Movies & TV", "/downloads/<b>", "/downloads/a=b 100% +c #1", "/downloads/Séries"])("sends a directory as typed: %s", (typed) => {
+		for (const httprpc of [false, true]) {
+			loadSettingsUI();
+			if (httprpc)
+				enableHttprpc();
+			theWebUI.settings = { directory: "/downloads" };
+			$("#directory").val(typed);
+			const requests = [];
+			theWebUI.request = function (request) { requests.push(request); };
+
+			theWebUI.setSettings();
+
+			expect(requests).toHaveLength(1);
+			if (httprpc)
+				expect(new URLSearchParams(requests[0].content).getAll("v")).toStrictEqual([typed]);
+			else
+				expect(lastValue(requests[0].content)).toBe(typed);
+		}
+	});
+
+	it("sends the address of a new peer as typed", () => {
+		loadSettingsUI();
+		const query = "?action=addpeer&hash=A&f=" + encodeURIComponent("[2001:db8::1]:51413");
+		expect(lastValue(new rTorrentStub(query).content)).toBe("[2001:db8::1]:51413");
+		enableHttprpc();
+		expect(new URLSearchParams(new rTorrentStub(query).content).get("v")).toBe("[2001:db8::1]:51413");
+	});
+
 	it("keeps an enabled httprpc status-zero refusal indeterminate", () => {
 		loadSettingsUI();
 		enableHttprpc();

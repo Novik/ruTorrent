@@ -953,7 +953,7 @@ var theWebUI = {
 						var k_type = o.is("input:checkbox") || o.is("select") || numericInput ? "n" : "s";
 						if(numericInput && (nv!=="") && (xmlrpcInteger(nv)===null))
 							unrepresentableNumbers.push(nv);
-						req+=("&s="+k_type+i+"&v="+nv);
+						req+=("&s="+k_type+i+"&v="+encodeURIComponent(nv));
 					}
 				}
 			}
