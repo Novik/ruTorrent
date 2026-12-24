@@ -165,6 +165,23 @@ class HttprpcStringValuesTest extends TestCase
         }
     }
 
+    public function testSettingsAreReadWhateverFieldsDhtStatisticsHas()
+    {
+        // active, buckets, bytes_read, bytes_written, cycle, dht, nine more, torrents
+        $running = [1, 22, 1111, 2222, 111, 'auto', 22, 111, 222, 11, 0, 2222, 1111, 2222, '', 0];
+        // rtorrent 0.16.29 adds active6 and buckets6 before dht, and more after it
+        $running6 = [1, 1, 22, 21, 1111, 2222, 111, 112, 'auto', 22, 23, 111, 222, 221, 11, 12, 0, 0, 2222, 1111, 2222, 7, '', 0, 0];
+        $settings = range(100, 147);
+        foreach ([[$running, 1], [$running6, 1], [['0', 'off', ''], 0], [['0', 'on', ''], 1]] as [$dht, $on]) {
+            $json = $this->post('mode=stg', ['dht.statistics' => array_merge($dht, $settings)]);
+            $this->assertSame(
+                array_merge([$on], array_map('strval', $settings)),
+                $json,
+                'mode=stg, ' . count($dht) . ' DHT fields',
+            );
+        }
+    }
+
     public function testPropertiesShowTheConnectionSeedAsRtorrentHasIt()
     {
         foreach ($this->samples() as $label => $sample) {
