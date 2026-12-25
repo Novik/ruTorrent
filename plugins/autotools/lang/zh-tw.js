@@ -6,7 +6,7 @@
  * Author:
  */
 
- var s_PluginFail			= "Plugin will not work.";
+ var s_PluginFail			= "此插件將無法運作。";
 
  theUILang.autotools			= "Autotools";
  theUILang.autotoolsEnableLabel		= "啟用 \"AutoLabel\" 功能，範本：";
@@ -14,8 +14,8 @@
  theUILang.autotoolsEnableWatch		= "啟用 \"AutoWatch\" 功能";
  theUILang.autotoolsPathToWatch		= "監看基底目錄的路徑";
  theUILang.autotoolsWatchStart		= "自動開始下載";
- theUILang.autotoolsNoPathToFinished	= "Autotools 插件：尚未設定已完成下載的路徑。 " + s_PluginFail;
- theUILang.autotoolsNoPathToWatch	= "Autotools 插件：尚未設定監看基底目錄的路徑。 " + s_PluginFail;
+ theUILang.autotoolsNoPathToFinished	= "Autotools 插件：尚未設定已完成下載的路徑。" + s_PluginFail;
+ theUILang.autotoolsNoPathToWatch	= "Autotools 插件：尚未設定監看基底目錄的路徑。" + s_PluginFail;
  theUILang.autotoolsFileOpType		= "操作類型";
  theUILang.autotoolsFileOpMove		= "移動";
  theUILang.autotoolsFileOpHardLink	= "硬連結";
