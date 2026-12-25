@@ -268,6 +268,34 @@ describe("xmlrpc calls", () => {
     expect(ret2.session).toBe("/rtorrent-path/.session/");
   });
 
+  it("should parse getsettings when dht.statistics has more fields", () => {
+    const xml = loadXML("getsettings");
+    const members = xml.getElementsByTagName("struct")[0];
+    // rtorrent 0.16.29 reports IPv6 apart, and sorts the fields by name
+    for (const [name, next] of [["active6", "buckets"], ["buckets6", "bytes_read"], ["nodes6", "peers"]]) {
+      const before = Array.from(members.children).find((m) => m.children[0].textContent === next);
+      const member = before.cloneNode(true);
+      member.children[0].textContent = name;
+      members.insertBefore(member, before);
+    }
+    const ret = new rTorrentStub("?action=getsettings").getResponse(xml);
+    expect(ret).toStrictEqual(new rTorrentStub("?action=getsettings").getResponse(loadXML("getsettings")));
+    expect(ret.dht).toBe(1);
+  });
+
+  it("should read every DHT mode in getsettings", () => {
+    for (const fixture of ["getsettings", "getsettings-nodht"]) {
+      for (const [mode, on] of [["auto", 1], ["on", 1], ["off", 0], ["disable", 0]]) {
+        const xml = loadXML(fixture);
+        const member = Array.from(xml.getElementsByTagName("struct")[0].children).find((m) => m.children[0].textContent === "dht");
+        member.getElementsByTagName("string")[0].textContent = mode;
+        const ret = new rTorrentStub("?action=getsettings").getResponse(xml);
+        expect([fixture, mode, ret.dht]).toStrictEqual([fixture, mode, on]);
+        expect(ret.directory).toBe("/downloads");
+      }
+    }
+  });
+
   it("should parse getalltrackers response", () => {
     const stub = new rTorrentStub(
       `?action=getalltrackers&hash=${h("A")}&hash=${h("B")}`

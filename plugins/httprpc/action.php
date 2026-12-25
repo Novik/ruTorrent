@@ -381,13 +381,11 @@ try {
                 }
                 if ($req->success(true)) {
                     $result = [];
-                    $dht_active = $req->val[0];
-                    $dht = $req->val[1];
-                    $i = 3;
-                    if ($dht_active != '0') {
-                        $i += (count($req->val) - 51);
-                        $dht = $req->val[5];
-                    }
+                    // dht_statistics comes first. Its fields depend on the version of
+                    // rtorrent and on whether DHT runs, and their names are not kept.
+                    $i = count($req->val) - count($cmds) - count($add);
+                    $modes = array_intersect(array_slice($req->val, 0, $i), ["auto", "on", "off", "disable"]);
+                    $dht = reset($modes);
                     $result = array_slice(httprpcValues($req->val), $i, count($cmds));
                     array_unshift($result, (($dht == "auto") || ($dht == "on")) ? 1 : 0);
                 }

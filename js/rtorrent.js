@@ -1274,17 +1274,13 @@ rTorrentStub.prototype.getopenResponse = function(values)
 
 rTorrentStub.prototype.getsettingsParseXML = function(xml)
 {
-	// map values as in plugins/httprpc/action.php
-	const xmlValues = xml.getElementsByTagName('data')[0].getElementsByTagName('value');
+	// dht_statistics comes first: its fields depend on the version of rtorrent and on whether DHT runs
+	const members = Array.from(xml.getElementsByTagName('struct')[0]?.getElementsByTagName('member') ?? []);
 	const offset = 2;
-	const dhtInactiveValueNames = ['active', 'dht', 'throttle'];
-	const dhtActiveValueNames = ['active', 'buckets', 'bytes_read', 'bytes_written', 'cycle', 'dht', 'errors_caught', 'errors_received', 'nodes', 'peers', 'peers_max', 'queries_received', 'queries_sent', 'replies_received', 'throttle', 'torrents'];
-
-	const dht_active = this.getXMLValue(xmlValues, offset);
-	const dhtValueNames = dht_active!='0' ? dhtActiveValueNames : dhtInactiveValueNames;
-	const dht = this.getXMLValue(xmlValues, offset + dhtValueNames.indexOf('dht'));
+	const dhtMember = members.find((m) => m.getElementsByTagName('name')[0].textContent.trim() === 'dht');
+	const dht = dhtMember ? this.getXMLValue(dhtMember.getElementsByTagName('value'), 0) : '';
 	return [(dht=="auto") || (dht=="on") ? 1 : 0]
-		.concat(this.getXMLValues(xml, 2, offset+dhtValueNames.length)[0]);
+		.concat(this.getXMLValues(xml, 2, offset+members.length)[0]);
 }
 
 rTorrentStub.prototype.getsettingsResponse = function(values)
