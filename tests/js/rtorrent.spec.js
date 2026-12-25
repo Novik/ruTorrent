@@ -283,6 +283,19 @@ describe("xmlrpc calls", () => {
     expect(ret.dht).toBe(1);
   });
 
+  it("should read every DHT mode in getsettings", () => {
+    for (const fixture of ["getsettings", "getsettings-nodht"]) {
+      for (const [mode, on] of [["auto", 1], ["on", 1], ["off", 0], ["disable", 0]]) {
+        const xml = loadXML(fixture);
+        const member = Array.from(xml.getElementsByTagName("struct")[0].children).find((m) => m.children[0].textContent === "dht");
+        member.getElementsByTagName("string")[0].textContent = mode;
+        const ret = new rTorrentStub("?action=getsettings").getResponse(xml);
+        expect([fixture, mode, ret.dht]).toStrictEqual([fixture, mode, on]);
+        expect(ret.directory).toBe("/downloads");
+      }
+    }
+  });
+
   it("should parse getalltrackers response", () => {
     const stub = new rTorrentStub(
       `?action=getalltrackers&hash=${h("A")}&hash=${h("B")}`
