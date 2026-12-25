@@ -2986,7 +2986,10 @@ var theWebUI = {
 				modulesPromise.then(finishInit);
 			}
 		};
-		if (typeof GetActiveLanguage === "function" && GetActiveLanguage() !== "en" && window.__uiLangReady) {
+		if (typeof GetActiveLanguage === "function" && GetActiveLanguage() !== "en" && typeof loadUILang === "function") {
+			// jQuery's ready can come before the module script of index.html that
+			// loads the language, so whichever runs first starts the load.
+			window.__uiLangReady = window.__uiLangReady || new Promise((resolve) => loadUILang(resolve));
 			window.__uiLangReady.then(boot);
 		} else {
 			boot();
