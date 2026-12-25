@@ -10,12 +10,12 @@
 
  theUILang.xmpp				= "XMPP";
  theUILang.xmppJabberJID		= "JID:";
- theUILang.xmppJabberFor		= "Recipient:";
- theUILang.xmppMessage			= "Message:";
- theUILang.xmppJabberPasswd		= "Password:";
- theUILang.xmppAdvancedSettings		= "Advanced";
- theUILang.xmppJabberHost		= "Host";
- theUILang.xmppJabberPort		= "Port";
- theUILang.xmppUseEncryption		= "Use encryption";
+ theUILang.xmppJabberFor		= "收件者：";
+ theUILang.xmppMessage			= "訊息：";
+ theUILang.xmppJabberPasswd		= "密碼：";
+ theUILang.xmppAdvancedSettings		= "進階";
+ theUILang.xmppJabberHost		= "主機";
+ theUILang.xmppJabberPort		= "連接埠";
+ theUILang.xmppUseEncryption		= "使用加密";
 
 thePlugins.get("xmpp").langLoaded();

@@ -6,10 +6,10 @@
  * Author:
  */
 
- theUILang.checkTorrent		= "Check for Update";
- theUILang.chkHdr		= "Torrent Update Check";
- theUILang.checkedAt		= "Last Checked";
- theUILang.checkedResult	= "Result";
+ theUILang.checkTorrent		= "檢查更新";
+ theUILang.chkHdr		= "Torrent 更新檢查";
+ theUILang.checkedAt		= "上次檢查";
+ theUILang.checkedResult	= "結果";
  theUILang.chkResults		= [
  				  "In progress",
  				  "Updated",

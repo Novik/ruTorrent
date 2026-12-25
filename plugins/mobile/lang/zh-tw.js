@@ -6,12 +6,12 @@
  * Author:
  */
 
- theUILang.SortTorrents    = "Sort torrents by";
- theUILang.acs             = "Ascending";
- theUILang.decs            = "Descending";
- theUILang.Mobile_theme    = "Theme";
- theUILang.Accent_color    = "Accent color";
- theUILang.Server          = "Server";
+ theUILang.SortTorrents    = "種子排序方式";
+ theUILang.acs             = "遞增";
+ theUILang.decs            = "遞減";
+ theUILang.Mobile_theme    = "主題";
+ theUILang.Accent_color    = "強調色";
+ theUILang.Server          = "伺服器";
  theUILang.Mobile_interface = "介面";
  theUILang.Mobile_auto     = "自動偵測";
  theUILang.Mobile_desktop  = "桌面版";

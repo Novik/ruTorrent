@@ -6,13 +6,13 @@
  * Author:
  */
 
- theUILang.unpack		= "Unpack";
- theUILang.unpackPath		= "Unpack to (leave blank for the torrent's current directory)";
- theUILang.unzipNotFound	= "Unpack plugin: rTorrent user can't access 'unzip' program.";
- theUILang.unrarNotFound	= "Unpack plugin: rTorrent user can't access 'unrar' program.";
- theUILang.unpackEnabled	= "Enable autounpacking if torrent's label matches filter";
- theUILang.unpackTorrents	= "Append to Pathname When Unpacking Torrent Data";
- theUILang.unpackAddLabel	= "Torrent Label";
- theUILang.unpackAddName	= "Torrent Name";
+ theUILang.unpack		= "解壓縮";
+ theUILang.unpackPath		= "解壓縮至（留空則使用 Torrent 目前的目錄）";
+ theUILang.unzipNotFound	= "解壓縮插件：rTorrent 使用者無法存取 'unzip' 程式。";
+ theUILang.unrarNotFound	= "解壓縮插件：rTorrent 使用者無法存取 'unrar' 程式。";
+ theUILang.unpackEnabled	= "若 Torrent 的標籤符合篩選條件，啟用自動解壓縮";
+ theUILang.unpackTorrents	= "解壓縮 Torrent 資料時附加至路徑名稱";
+ theUILang.unpackAddLabel	= "Torrent 標籤";
+ theUILang.unpackAddName	= "Torrent 名稱";
 
 thePlugins.get("unpack").langLoaded();

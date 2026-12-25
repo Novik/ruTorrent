@@ -6,7 +6,7 @@
  * Author:
  */
 
- theUILang.getSource		= "Get .torrent";
- theUILang.cantFindTorrent	= "Source torrent file for this download not found.";
+ theUILang.getSource		= "取得 .torrent";
+ theUILang.cantFindTorrent	= "找不到此下載的來源 Torrent 檔案。";
 
 thePlugins.get("source").langLoaded();
