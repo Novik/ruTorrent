@@ -6,7 +6,7 @@
  * Author:
  */
 
- theUILang.exsox		= "Spectrogram";
- theUILang.exSave		= "Save";
+ theUILang.exsox		= "頻譜圖";
+ theUILang.exSave		= "儲存";
 
 thePlugins.get("spectrogram").langLoaded();

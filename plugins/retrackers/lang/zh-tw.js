@@ -7,10 +7,10 @@
  */
 
  theUILang.retrackers		= "Retrackers";
- theUILang.retrackersAdd	= "Add Announce URLs";
- theUILang.retrackersDel	= "Remove Announce URLs";
- theUILang.dontAddToPrivate	= "Don't touch private torrents";
- theUILang.addToBegin		= "Add announce URLs to the beginning of the trackers list";
+ theUILang.retrackersAdd	= "新增 Announce URL";
+ theUILang.retrackersDel	= "移除 Announce URL";
+ theUILang.dontAddToPrivate	= "不要處理私有種子";
+ theUILang.addToBegin		= "將 Announce URL 新增至 Tracker 清單開頭";
 
  theUILang.retrackersSuppress = "不向相符的 Tracker 傳送通告";
  theUILang.retrackersSuppressPatterns = "要停用的 Tracker URL 比對模式";

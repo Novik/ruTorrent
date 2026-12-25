@@ -6,7 +6,7 @@
  * Author:
  */
 
- theUILang.themeStandard	= "Standard";
- theUILang.theme		= "Theme";
+ theUILang.themeStandard	= "標準";
+ theUILang.theme		= "主題";
 
 thePlugins.get("theme").langLoaded();

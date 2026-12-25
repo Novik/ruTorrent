@@ -6,24 +6,24 @@
  * Author:
  */
 
- theUILang.rssNewRule		= "New rule";
- theUILang.mnu_rssurlrewrite	= "URL Replacement in RSS";
- theUILang.rssRulesManager	= "RSS Rules Manager";
- theUILang.rssAddRule		= "Add";
- theUILang.rssDelRule		= "Delete";
+ theUILang.rssNewRule		= "新增規則";
+ theUILang.mnu_rssurlrewrite	= "RSS 中的 URL 取代";
+ theUILang.rssRulesManager	= "RSS 規則管理";
+ theUILang.rssAddRule		= "新增";
+ theUILang.rssDelRule		= "刪除";
  theUILang.rssCheckRule		= "?";
- theUILang.rssRulesLegend	= "Rule Settings";
- theUILang.rssSrcHref		= "If URL of torrent download matches pattern";
- theUILang.rssSrcGuid		= "If URL of torrent description matches pattern";
- theUILang.rssDstHref		= "then replace URL of torrent download with";
- theUILang.rssDstGuid		= "then replace URL of torrent description with";
- theUILang.rssRulesDebug	= "Rule Debug";
- theUILang.rssTestString	= "Test";
- theUILang.rssTestResult	= "Result";
- theUILang.rssURLInfo		= "URL info";
- theUILang.rssURLGUID		= "Description URL";
- theUILang.rssURLHref		= "Download URL";
- theUILang.rssPatternError	= "Error in pattern string.";
+ theUILang.rssRulesLegend	= "規則設定";
+ theUILang.rssSrcHref		= "若 Torrent 下載 URL 符合此模式";
+ theUILang.rssSrcGuid		= "若 Torrent 說明 URL 符合此模式";
+ theUILang.rssDstHref		= "則將 Torrent 下載 URL 取代為";
+ theUILang.rssDstGuid		= "則將 Torrent 說明 URL 取代為";
+ theUILang.rssRulesDebug	= "規則偵錯";
+ theUILang.rssTestString	= "測試";
+ theUILang.rssTestResult	= "結果";
+ theUILang.rssURLInfo		= "URL 資訊";
+ theUILang.rssURLGUID		= "說明 URL";
+ theUILang.rssURLHref		= "下載 URL";
+ theUILang.rssPatternError	= "模式字串有誤。";
  theUILang.rssStatus		= "RSS";
 
 thePlugins.get("rssurlrewrite").langLoaded();

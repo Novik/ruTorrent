@@ -8,9 +8,9 @@
  * Author:
  */
 
- theUILang.peerComment		= "Add comment";
- theUILang.peerCommentLabel	= "Enter new comment for peer";
- theUILang.commentName		= "Comment";
+ theUILang.peerComment		= "新增備註";
+ theUILang.peerCommentLabel	= "為此用戶輸入新的備註";
+ theUILang.commentName		= "備註";
  theUILang.countryName		= "國家";
 
  theUILang.country = new Array();

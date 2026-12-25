@@ -6,7 +6,7 @@
  * Author:
  */
 
- theUILang.lookAtDesc		= "Find at (Format: name|url)";
- theUILang.lookAt		= "Find at";
+ theUILang.lookAtDesc		= "在以下位置尋找（格式：name|url）";
+ theUILang.lookAt		= "在以下位置尋找";
 
 thePlugins.get("lookat").langLoaded();

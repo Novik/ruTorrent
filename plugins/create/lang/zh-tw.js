@@ -6,27 +6,27 @@
  * Author:
  */
 
- theUILang.mnu_create			= "Create Torrent";
- theUILang.CreateNewTorrent		= "Create New Torrent";
- theUILang.SelectSource			= "Select Source";
- theUILang.TorrentProperties		= "Torrent Properties";
- theUILang.PieceSize			= "Piece size";
- theUILang.Other			= "Other";
- theUILang.StartSeeding			= "Start seeding";
- theUILang.PrivateTorrent		= "Private torrent";
- theUILang.torrentCreate		= "Create...";
- theUILang.BadTorrentData		= "You must fill all required fields!";
- theUILang.createExternalNotFound	= "Create plugin: Plugin will not work. Webserver user can't access external program";
- theUILang.incorrectDirectory		= "Incorrect directory";
- theUILang.cantExecExternal		= "Can't execute external program";
- theUILang.createConsole		= "Console";
- theUILang.createErrors			= "Errors";
- theUILang.torrentSave			= "Save";
- theUILang.torrentKill			= "Stop";
- theUILang.torrentKilled		= "Process was stopped.";
- theUILang.recentTrackers		= "Recent trackers";
- theUILang.source			    = "Source";
- theUILang.HybridTorrent		= "Hybrid torrent";
- theUILang.deleteFromRecentTrackers	= "> Delete";
+ theUILang.mnu_create			= "建立 Torrent";
+ theUILang.CreateNewTorrent		= "建立新 Torrent";
+ theUILang.SelectSource			= "選取來源";
+ theUILang.TorrentProperties		= "Torrent 屬性";
+ theUILang.PieceSize			= "分片大小";
+ theUILang.Other			= "其他";
+ theUILang.StartSeeding			= "開始做種";
+ theUILang.PrivateTorrent		= "私有 Torrent";
+ theUILang.torrentCreate		= "建立...";
+ theUILang.BadTorrentData		= "您必須填寫所有必填欄位！";
+ theUILang.createExternalNotFound	= "Create 插件：此插件將無法運作。網頁伺服器使用者無法存取外部程式";
+ theUILang.incorrectDirectory		= "目錄不正確";
+ theUILang.cantExecExternal		= "無法執行外部程式";
+ theUILang.createConsole		= "主控台";
+ theUILang.createErrors			= "錯誤";
+ theUILang.torrentSave			= "儲存";
+ theUILang.torrentKill			= "停止";
+ theUILang.torrentKilled		= "處理程序已停止。";
+ theUILang.recentTrackers		= "最近使用的追蹤伺服器";
+ theUILang.source			    = "來源";
+ theUILang.HybridTorrent		= "混合式 Torrent";
+ theUILang.deleteFromRecentTrackers	= "> 刪除";
 
  thePlugins.get("create").langLoaded();

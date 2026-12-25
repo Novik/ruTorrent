@@ -6,19 +6,19 @@
  * Author:
  */
 
- theUILang.checkWebsiteNotFound = "Check_port plugin: Plugin will not work. Invalid configuration";
- theUILang.checkPort		= "Check Port Status";
- theUILang.checkingPort		= "Checking port status";
+ theUILang.checkWebsiteNotFound = "Check_port 插件：此插件將無法運作。設定無效。";
+ theUILang.checkPort		= "檢查連接埠狀態";
+ theUILang.checkingPort		= "正在檢查連接埠狀態";
  theUILang.portStatus		= [
  				  "Port status is unknown",
  				  "Port is closed",
  				  "Port is open"
  				  ];
  theUILang.notAvailable = "-";
- theUILang.portNotConfigured = "Not available on this server";
+ theUILang.portNotConfigured = "此伺服器上無法使用";
 
- theUILang.forcePort		= "Force specific port...";
- theUILang.forcePortPrompt	= "Set the listening port (1-65535):";
- theUILang.forcePortInvalid	= "Invalid port number.";
+ theUILang.forcePort		= "強制使用特定連接埠...";
+ theUILang.forcePortPrompt	= "設定監聽連接埠 (1-65535)：";
+ theUILang.forcePortInvalid	= "連接埠號碼無效。";
 
 thePlugins.get("check_port").langLoaded();
