@@ -273,6 +273,10 @@ function rTorrentStub( URI )
 				this.listRequired = true;
 		}
 	}
+	// The callers of these two encode what the user typed. Decoded here, the value
+	// is the same for the XMLRPC request and for the plugins that send their own.
+	if(this.action=="setsettings" || this.action=="addpeer")
+		this.vs = this.vs.map(decodeURIComponent);
 	this.commands = new Array();
 	if(eval('typeof(this.'+this.action+') != "undefined"'))
 		eval("this."+this.action+"()");
@@ -463,7 +467,7 @@ rTorrentStub.prototype.setsettings = function()
 		}
 		else
 			cmd = new rXMLRPCCommand('set_'+this.ss[i].substr(1));
-		cmd.addParameter(prmType,prm);
+		cmd.addParameter(prmType,escapeHTML(prm));
 		this.commands.push( cmd );
 	}
 	// The staged min_alloc/max_alloc values only take effect once the socket
@@ -872,7 +876,7 @@ rTorrentStub.prototype.addpeer = function()
 {
 	var cmd = new rXMLRPCCommand("add_peer");
 	cmd.addParameter("string",this.hashes[0]);
-	cmd.addParameter("string",decodeURIComponent(this.vs[0]));
+	cmd.addParameter("string",this.vs[0]);
 	this.commands.push( cmd );
 }
 
