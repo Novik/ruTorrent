@@ -1312,12 +1312,14 @@ describe("the options save request", () => {
 		}
 	});
 
-	it("sends the address of a new peer as typed", () => {
+	// A link-local address carries its zone after a "%": decoded twice, it is
+	// either changed or refused.
+	it.each(["[2001:db8::1]:51413", "[fe80::1%eth0]:51413", "[fe80::1%25]:51413"])("sends the address of a new peer as typed: %s", (typed) => {
 		loadSettingsUI();
-		const query = "?action=addpeer&hash=A&f=" + encodeURIComponent("[2001:db8::1]:51413");
-		expect(lastValue(new rTorrentStub(query).content)).toBe("[2001:db8::1]:51413");
+		const query = "?action=addpeer&hash=A&f=" + encodeURIComponent(typed);
+		expect(lastValue(new rTorrentStub(query).content)).toBe(typed);
 		enableHttprpc();
-		expect(new URLSearchParams(new rTorrentStub(query).content).get("v")).toBe("[2001:db8::1]:51413");
+		expect(new URLSearchParams(new rTorrentStub(query).content).get("v")).toBe(typed);
 	});
 
 	it("keeps an enabled httprpc status-zero refusal indeterminate", () => {
