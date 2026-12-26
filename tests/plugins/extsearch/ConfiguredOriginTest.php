@@ -93,7 +93,7 @@ function extCoProbe($name)
 function extCoSearch($engine)
 {
     $ret = [];
-    set_error_handler(function ($number, $message, $file, $line) {
+    set_error_handler(function ($number, $message, $file, $line): void {
         throw new RuntimeException("PHP diagnostic: {$message} ({$file}:{$line})");
     });
     try {
@@ -119,7 +119,7 @@ $extCoFirstResult = extCoSearch($extCoFirst);
 $extCoLoadedByEngine = class_exists('ABTorrentsAccount', false);
 
 $tests = [
-    'the engine reads loginmgr\'s setting, and the first search is what loads it' => function () {
+    'the engine reads loginmgr\'s setting, and the first search is what loads it' => function (): void {
         global $extCoLoadedByEngine, $extCoFirst, $extCoFirstResult, $extCoEngines;
         extCoSame(true, $extCoLoadedByEngine, 'the engine loads the loginmgr account it reads');
         extCoSame(
@@ -131,7 +131,7 @@ $tests = [
         extCoSame([''], array_keys($extCoFirstResult), 'and returns one entry with no link');
     },
 
-    'with no origin the search sends nothing and says what to set' => function () {
+    'with no origin the search sends nothing and says what to set' => function (): void {
         global $extCoEngines;
         foreach ($extCoEngines as $name => $nfo) {
             foreach (['', 'http://tracker.example', 'tracker.example',
@@ -160,7 +160,7 @@ $tests = [
         }
     },
 
-    'a configured origin is the only host the search asks' => function () {
+    'a configured origin is the only host the search asks' => function (): void {
         global $extCoEngines;
         foreach ($extCoEngines as $name => $nfo) {
             foreach ([
@@ -187,7 +187,7 @@ $tests = [
         }
     },
 
-    'the engine and its loginmgr account agree on the host' => function () {
+    'the engine and its loginmgr account agree on the host' => function (): void {
         global $extCoEngines;
         foreach ($extCoEngines as $name => $nfo) {
             extCoConfigure($nfo[0], 'https://tracker.example');
@@ -210,7 +210,7 @@ $tests = [
         }
     },
 
-    'no engine names a tracker domain in its own source any more' => function () {
+    'no engine names a tracker domain in its own source any more' => function (): void {
         global $extCoEngines;
         foreach ($extCoEngines as $name => $nfo) {
             $source = file_get_contents(__DIR__ . '/../../../plugins/extsearch/engines/' . $name . '.php');

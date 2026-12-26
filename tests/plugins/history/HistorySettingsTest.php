@@ -42,12 +42,12 @@ $historyBeforeDesktopSwitch = $historyBeforePushbullet + [
 ];
 
 $tests = [
-    'a new install has desktop notifications switched on' => function () {
+    'a new install has desktop notifications switched on' => function (): void {
         historySettingsReset();
         historySettingsAssertSame(1, rHistory::load()->log['desktop_enabled'] ?? null, 'the default');
     },
 
-    'a history.dat from before the switch loads with it on and keeps the rest' => function () use ($historyBeforeDesktopSwitch) {
+    'a history.dat from before the switch loads with it on and keeps the rest' => function () use ($historyBeforeDesktopSwitch): void {
         historySettingsReset();
         historySettingsPlant($historyBeforeDesktopSwitch);
         $log = rHistory::load()->log;
@@ -57,7 +57,7 @@ $tests = [
         }
     },
 
-    'a history.dat older than auto-close and PushBullet gets every default' => function () use ($historyBeforePushbullet) {
+    'a history.dat older than auto-close and PushBullet gets every default' => function () use ($historyBeforePushbullet): void {
         historySettingsReset();
         historySettingsPlant($historyBeforePushbullet);
         $log = rHistory::load()->log;
@@ -68,7 +68,7 @@ $tests = [
         historySettingsAssertSame(120, $log['limit'], 'the stored limit is kept');
     },
 
-    'switched off is stored, read back and sent to the browser as off' => function () use ($historyBeforeDesktopSwitch) {
+    'switched off is stored, read back and sent to the browser as off' => function () use ($historyBeforeDesktopSwitch): void {
         historySettingsReset();
         historySettingsPlant($historyBeforeDesktopSwitch + ['desktop_enabled' => 0]);
         $loaded = rHistory::load();

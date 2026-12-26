@@ -37,7 +37,7 @@ function cpuAssertSame($expected, $actual, $message)
 }
 
 $tests = [
-    'the load is reported as a percentage of the cores' => function () {
+    'the load is reported as a percentage of the cores' => function (): void {
         $cpu = new CpuLoadStub();
         $cpu->count = 4;
         $cpu->stubLoadavg = ['2.00', '1.00', '0.50'];
@@ -49,14 +49,14 @@ $tests = [
         cpuAssertSame(0.0, $cpu->get(), 'an idle box reads zero');
     },
 
-    'an overloaded box is clamped to 100' => function () {
+    'an overloaded box is clamped to 100' => function (): void {
         $cpu = new CpuLoadStub();
         $cpu->count = 2;
         $cpu->stubLoadavg = ['9.90', '4.00', '2.00'];
         cpuAssertSame(100.0, $cpu->get(), 'the meter never goes past full');
     },
 
-    'the load average is read on this platform' => function () {
+    'the load average is read on this platform' => function (): void {
         // The reader is one method with three sources; whichever one this
         // platform lands on has to produce a number for get() to divide.
         $cpu = new rCPU();

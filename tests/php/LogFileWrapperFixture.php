@@ -70,7 +70,7 @@ class LogFileWrapperFixture
         if (self::$options['beforeWrite'] !== '') {
             $other = self::$options['beforeWrite'];
             $path = $this->path;
-            self::withPlainFiles(function () use ($other, $path) {
+            self::withPlainFiles(function () use ($other, $path): void {
                 error_log($other, 3, $path);
             });
         }

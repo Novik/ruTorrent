@@ -61,7 +61,7 @@ class FakeRtorrentDaemonPortableTest extends TestCase
         ExpectedDiagnostics::expect([
             '/^Warning: require_once\((?:.*\/missing-responder\.php)?\): failed to open stream: No such file or directory /i',
             '/^Fatal error: .*Failed opening required \'.*\/missing-responder\.php\'/',
-        ], function () {
+        ], function (): void {
             $this->child('startup-failure');
         });
     }
@@ -114,7 +114,7 @@ class FakeRtorrentDaemonPortableTest extends TestCase
                 $available = function_exists('pcntl_fork') && function_exists('pcntl_waitpid')
                     && function_exists('posix_kill');
                 $reply = ($mode === 'fork-closure-throws')
-                    ? function ($request) {
+                    ? function ($request): void {
                         throw new RuntimeException('scripted closure failure');
                     }
                 : function ($request) {

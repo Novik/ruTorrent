@@ -7,7 +7,7 @@ $rootPath = realpath(dirname(__FILE__) . "/..");
 require_once(dirname(__FILE__) . '/../conf/config.php');
 
 // Automatically include only the used utility classes
-spl_autoload_register(function ($class) {
+spl_autoload_register(function ($class): void {
     // Remove namespaces from the classname string
     // Important for compatibility with 3rd party plugins
     $arr = explode('\\', $class);

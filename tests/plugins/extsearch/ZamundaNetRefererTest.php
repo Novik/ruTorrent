@@ -38,7 +38,7 @@ require_once(testFindRepoRoot() . '/plugins/extsearch/engines/ZamundaNet.php');
 // used to raise print into the answer extsearch is assembling.
 function zamundaStrict($callback)
 {
-    set_error_handler(function ($number, $message, $file, $line) {
+    set_error_handler(function ($number, $message, $file, $line): void {
         throw new RuntimeException("PHP diagnostic: {$message} ({$file}:{$line})");
     });
     try {
@@ -50,14 +50,14 @@ function zamundaStrict($callback)
 
 $suite = new StrictTestSuite();
 
-$suite->test('the referer the engine sends is a declared property', function () {
+$suite->test('the referer the engine sends is a declared property', function (): void {
     strictAssertTrue(
         property_exists('ZamundaNetEngine', 'search'),
         'ZamundaNetEngine::$search must be declared, not created on assignment',
     );
 });
 
-$suite->test('a client made before the first search raises no diagnostic', function () {
+$suite->test('a client made before the first search raises no diagnostic', function (): void {
     // commonEngine::getTorrent() and the first fetch() of a search both call
     // makeClient(), and makeClient() reads $this->search.
     $engine = new ZamundaNetEngine();
@@ -67,7 +67,7 @@ $suite->test('a client made before the first search raises no diagnostic', funct
     strictAssertSame('', $client->referer, 'with no search yet the referer is empty, not null');
 });
 
-$suite->test('the search url becomes the referer of the next request', function () {
+$suite->test('the search url becomes the referer of the next request', function (): void {
     $engine = new ZamundaNetEngine();
     $search = 'https://zamunda.net/bananas?search=x&field=name&sort=9&type=desc&page=0';
     $client = zamundaStrict(function () use ($engine, $search) {

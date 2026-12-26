@@ -77,7 +77,7 @@ function extYggPage($host, $count, $ids)
 function extYggSearch($engine)
 {
     $ret = [];
-    set_error_handler(function ($number, $message, $file, $line) {
+    set_error_handler(function ($number, $message, $file, $line): void {
         throw new RuntimeException("PHP diagnostic: {$message} ({$file}:{$line})");
     });
     try {
@@ -123,7 +123,7 @@ if (!$extYggLoadedByEngine) {
 }
 
 $tests = [
-    'the search goes to the configured origin, on every page' => function () {
+    'the search goes to the configured origin, on every page' => function (): void {
         extYggConfigure('https://yggtorrent.example');
         $engine = new ExtYggProbeEngine();
         // 120 results are three pages of 50.
@@ -139,7 +139,7 @@ $tests = [
         }
     },
 
-    'a download link is on the configured origin even when the page links elsewhere' => function () {
+    'a download link is on the configured origin even when the page links elsewhere' => function (): void {
         extYggConfigure('https://yggtorrent.example');
         $engine = new ExtYggProbeEngine();
         $engine->page = extYggPage('https://ygg-mirror.example', 2, [101, 102]);
@@ -162,7 +162,7 @@ $tests = [
         );
     },
 
-    'a page that links on the configured origin gives the same entries' => function () {
+    'a page that links on the configured origin gives the same entries' => function (): void {
         extYggConfigure('https://yggtorrent.example');
         $engine = new ExtYggProbeEngine();
         $engine->page = extYggPage('https://yggtorrent.example', 2, [101, 102]);
@@ -181,7 +181,7 @@ $tests = [
     // The category is read off the path of the description link, whichever
     // host it names or none: binding it to the configured origin, or to the
     // host of the first row, loses it for a mirror's or a relative link.
-    'the category is read off a description link on another host or a relative one' => function () {
+    'the category is read off a description link on another host or a relative one' => function (): void {
         extYggConfigure('https://yggtorrent.example');
         foreach (['https://ygg-mirror.example' => 'another host', '' => 'a relative link'] as $host => $what) {
             $engine = new ExtYggProbeEngine();
@@ -198,7 +198,7 @@ $tests = [
         }
     },
 
-    'the origin is used as loginmgr normalises it' => function () {
+    'the origin is used as loginmgr normalises it' => function (): void {
         extYggConfigure('HTTPS://YggTorrent.Example.:8443/');
         $engine = new ExtYggProbeEngine();
         $engine->page = extYggPage('https://ygg-mirror.example', 2, [101]);
@@ -220,7 +220,7 @@ $tests = [
         );
     },
 
-    'without a usable origin the engine sends nothing and says what to set' => function () {
+    'without a usable origin the engine sends nothing and says what to set' => function (): void {
         global $extYggFirstEngine, $extYggFirstResult, $extYggLoadedByEngine, $extYggFirstGlobal;
         extYggSame(true, $extYggLoadedByEngine, 'the first search loads loginmgr itself');
         extYggSame('', $extYggFirstGlobal, 'the shipped plugin configuration reaches the global scope');

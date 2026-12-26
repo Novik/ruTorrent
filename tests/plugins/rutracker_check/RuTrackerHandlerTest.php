@@ -46,7 +46,7 @@ $suite = new StrictTestSuite();
 $oldHash = str_repeat('A', 40);
 $newHash = str_repeat('B', 40);
 
-$suite->test('error pages and ambiguous topics classify without createTorrent', function () use ($oldHash, $newHash) {
+$suite->test('error pages and ambiguous topics classify without createTorrent', function () use ($oldHash, $newHash): void {
     $ambiguous = strictCp1251(
         '<table class="topic"><tbody id="post_200" class="row1"><tr>'
         . '<td><img class="user-rank" alt="Moderator"></td><td><div class="post_body">'
@@ -122,7 +122,7 @@ $suite->test('error pages and ambiguous topics classify without createTorrent', 
     }
 });
 
-$suite->test('final exact moderator absorption notice triggers replacement', function () use ($oldHash) {
+$suite->test('final exact moderator absorption notice triggers replacement', function () use ($oldHash): void {
     ruTrackerChecker::reset();
     Snoopy::queue(ruApiUrl(42), 500, '');
     Snoopy::queue(ruDownloadUrl(42), 200, '<html>attachment data not found</html>');
@@ -147,7 +147,7 @@ $suite->test('final exact moderator absorption notice triggers replacement', fun
     );
 });
 
-$suite->test('unparseable absorbed replacement payload is an error without createTorrent', function () use ($oldHash) {
+$suite->test('unparseable absorbed replacement payload is an error without createTorrent', function () use ($oldHash): void {
     ruTrackerChecker::reset();
     Snoopy::queue(ruApiUrl(42), 500, '');
     Snoopy::queue(ruDownloadUrl(42), 200, '<html>attachment data not found</html>');
@@ -166,7 +166,7 @@ $suite->test('unparseable absorbed replacement payload is an error without creat
     strictAssertSame(0, count(ruTrackerChecker::$created), 'Unparseable replacement must never reach createTorrent');
 });
 
-$suite->test('last page ignores same-topic start links inside post bodies', function () use ($oldHash) {
+$suite->test('last page ignores same-topic start links inside post bodies', function () use ($oldHash): void {
     ruTrackerChecker::reset();
     Snoopy::queue(ruApiUrl(42), 500, '');
     Snoopy::queue(ruDownloadUrl(42), 200, '<html>attachment data not found</html>');
@@ -191,7 +191,7 @@ $suite->test('last page ignores same-topic start links inside post bodies', func
     strictAssertSame(1, count(ruTrackerChecker::$created), 'only the replacement from the real last page is used');
 });
 
-$suite->test('valid metainfo containing Error text is not mistaken for an HTTP error', function () use ($oldHash, $newHash) {
+$suite->test('valid metainfo containing Error text is not mistaken for an HTTP error', function () use ($oldHash, $newHash): void {
     ruTrackerChecker::reset();
     ruTrackerChecker::$createResult = ruTrackerChecker::STE_UPDATED;
     $payload = strictTorrentRaw('Error: valid release.mkv', 'http://tracker.example/announce');
@@ -208,7 +208,7 @@ $suite->test('valid metainfo containing Error text is not mistaken for an HTTP e
     strictAssertSame(1, count(ruTrackerChecker::$created), 'valid metainfo should be submitted exactly once');
 });
 
-$suite->test('valid direct metainfo transaction error does not trigger a second fallback', function () use ($oldHash, $newHash) {
+$suite->test('valid direct metainfo transaction error does not trigger a second fallback', function () use ($oldHash, $newHash): void {
     ruTrackerChecker::reset();
     ruTrackerChecker::$createResult = ruTrackerChecker::STE_ERROR;
     $payload = strictTorrentRaw('replacement.mkv', 'http://tracker.example/announce');

@@ -37,7 +37,7 @@ $suite = new StrictTestSuite();
 $realPasskey = 'AbCdEf0123456789AbCdEf0123456789';
 $dummyPasskey = str_repeat('f', 32);
 
-$suite->test('scrape hit returns up to date without guest request', function () use ($realPasskey) {
+$suite->test('scrape hit returns up to date without guest request', function () use ($realPasskey): void {
     $rows = [
         [
             'label' => 'path-style credential on official tracker host',
@@ -123,7 +123,7 @@ $suite->test('scrape hit returns up to date without guest request', function () 
     }
 });
 
-$suite->test('scrape miss downloads guest torrent and patches real passkey', function () use ($realPasskey, $dummyPasskey) {
+$suite->test('scrape miss downloads guest torrent and patches real passkey', function () use ($realPasskey, $dummyPasskey): void {
     nnmReset();
     $oldRaw = strictTorrentRaw(
         'old.bin',
@@ -189,7 +189,7 @@ $suite->test('scrape miss downloads guest torrent and patches real passkey', fun
 // currently served .torrents, `announce?uk=PASSKEY` in older downloads. A
 // torrent's own passkey is therefore the right key for its own replacement,
 // in whichever form the tracker served the replacement's URLs.
-$suite->test('a torrent path-form passkey is reused for its own replacement', function () use ($realPasskey, $dummyPasskey) {
+$suite->test('a torrent path-form passkey is reused for its own replacement', function () use ($realPasskey, $dummyPasskey): void {
     nnmReset();
     $oldRaw = strictTorrentRaw(
         'old-dynamic.bin',
@@ -240,7 +240,7 @@ $suite->test('a torrent path-form passkey is reused for its own replacement', fu
     );
 });
 
-$suite->test('the query form is preserved when the tracker still serves it', function () use ($realPasskey, $dummyPasskey) {
+$suite->test('the query form is preserved when the tracker still serves it', function () use ($realPasskey, $dummyPasskey): void {
     nnmReset();
     $oldRaw = strictTorrentRaw(
         'old-mixed.bin',
@@ -296,7 +296,7 @@ $suite->test('the query form is preserved when the tracker still serves it', fun
     );
 });
 
-$suite->test('a replacement already carrying the account passkey is accepted', function () use ($realPasskey) {
+$suite->test('a replacement already carrying the account passkey is accepted', function () use ($realPasskey): void {
     nnmReset();
     $oldRaw = strictTorrentRaw(
         'old-samekey.bin',
@@ -340,7 +340,7 @@ $suite->test('a replacement already carrying the account passkey is accepted', f
     );
 });
 
-$suite->test('a changed torrent without any passkey anywhere is refused', function () use ($dummyPasskey) {
+$suite->test('a changed torrent without any passkey anywhere is refused', function () use ($dummyPasskey): void {
     nnmReset();
     $oldRaw = strictTorrentRaw(
         'old-nokey.bin',
@@ -363,7 +363,7 @@ $suite->test('a changed torrent without any passkey anywhere is refused', functi
     strictAssertSame(0, count(ruTrackerChecker::$created), 'An unauthenticated replacement is never loaded');
 });
 
-$suite->test('array topic parameters are rejected without warnings', function () use ($dummyPasskey) {
+$suite->test('array topic parameters are rejected without warnings', function () use ($dummyPasskey): void {
     nnmReset();
     $url = 'https://nnmclub.to/forum/viewtopic.php?t[]=42';
     $raw = strictTorrentRaw(
@@ -372,7 +372,7 @@ $suite->test('array topic parameters are rejected without warnings', function ()
         $url,
     );
     $torrent = @new Torrent($raw);
-    set_error_handler(function ($severity, $message, $file, $line) {
+    set_error_handler(function ($severity, $message, $file, $line): void {
         throw new ErrorException($message, 0, $severity, $file, $line);
     });
     try {
@@ -385,7 +385,7 @@ $suite->test('array topic parameters are rejected without warnings', function ()
     strictAssertSame(0, count(Snoopy::$requests), 'Invalid topic references must not trigger network requests');
 });
 
-$suite->test('Cloudflare challenge is a reachability error', function () use ($dummyPasskey) {
+$suite->test('Cloudflare challenge is a reachability error', function () use ($dummyPasskey): void {
     nnmReset();
     $raw = strictTorrentRaw(
         'challenge.bin',
@@ -410,7 +410,7 @@ $suite->test('Cloudflare challenge is a reachability error', function () use ($d
     strictAssertSame(0, count(ruTrackerChecker::$created), 'Challenge page never replaces a torrent');
 });
 
-$suite->test('donor passkey is used in memory without rewriting session torrent', function () use ($realPasskey, $dummyPasskey) {
+$suite->test('donor passkey is used in memory without rewriting session torrent', function () use ($realPasskey, $dummyPasskey): void {
     nnmReset();
     $tempDir = sys_get_temp_dir() . '/nnmclub-donor-red-' . getmypid() . '-' . mt_rand();
     mkdir($tempDir, 0700, true);
@@ -463,7 +463,7 @@ $suite->test('donor passkey is used in memory without rewriting session torrent'
 
 // The session directory is a path, not a pattern: a '\', '"' or '[' in it
 // is part of the directory's name.
-$suite->test('a donor is found in a session directory holding a quote, a backslash and a bracket', function () use ($realPasskey, $dummyPasskey) {
+$suite->test('a donor is found in a session directory holding a quote, a backslash and a bracket', function () use ($realPasskey, $dummyPasskey): void {
     nnmReset();
     $tempDir = sys_get_temp_dir() . '/nnmclub-donor-bytes-' . getmypid() . '-' . mt_rand();
     $sessionDir = $tempDir . '/se"ss\\ion[1]';
@@ -507,7 +507,7 @@ $suite->test('a donor is found in a session directory holding a quote, a backsla
 // for keys another torrent published in the profile-wide `uk=` form. A
 // path-form key in a foreign torrent may belong to whoever downloaded that
 // file (real sessions do carry torrents fetched from other accounts).
-$suite->test('a donor query-form passkey patches a keyless replacement', function () use ($realPasskey, $dummyPasskey) {
+$suite->test('a donor query-form passkey patches a keyless replacement', function () use ($realPasskey, $dummyPasskey): void {
     nnmReset();
     $tempDir = sys_get_temp_dir() . '/nnmclub-donor-patch-' . getmypid() . '-' . mt_rand();
     mkdir($tempDir, 0700, true);
@@ -559,7 +559,7 @@ $suite->test('a donor query-form passkey patches a keyless replacement', functio
     }
 });
 
-$suite->test('a session path-form passkey is never donated to another torrent', function () use ($realPasskey, $dummyPasskey) {
+$suite->test('a session path-form passkey is never donated to another torrent', function () use ($realPasskey, $dummyPasskey): void {
     nnmReset();
     $tempDir = sys_get_temp_dir() . '/nnmclub-donor-path-' . getmypid() . '-' . mt_rand();
     mkdir($tempDir, 0700, true);
@@ -608,7 +608,7 @@ $suite->test('a session path-form passkey is never donated to another torrent', 
     }
 });
 
-$suite->test('injectAuthIntoUrl updates every credential form and defaults to the query form', function () use ($realPasskey, $dummyPasskey) {
+$suite->test('injectAuthIntoUrl updates every credential form and defaults to the query form', function () use ($realPasskey, $dummyPasskey): void {
     nnmReset();
     $cases = [
         'path and query forms present: both are updated' => [
@@ -643,7 +643,7 @@ $suite->test('injectAuthIntoUrl updates every credential form and defaults to th
     );
 });
 
-$suite->test('hostile deeply nested scrape payload is dismissed without recursion', function () {
+$suite->test('hostile deeply nested scrape payload is dismissed without recursion', function (): void {
     nnmReset();
     $hash = str_repeat('AB', 20);
     $binary = hex2bin($hash);
@@ -667,7 +667,7 @@ $suite->test('hostile deeply nested scrape payload is dismissed without recursio
     );
 });
 
-$suite->test('guest transport failure with a curl exit code is logged', function () {
+$suite->test('guest transport failure with a curl exit code is logged', function (): void {
     nnmReset();
     // The https path stores curl's exit code (6 = DNS failure) as the status.
     Snoopy::queue('https://nnmclub.to/forum/viewtopic.php?t=1', 6, '');

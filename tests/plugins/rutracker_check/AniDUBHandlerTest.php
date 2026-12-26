@@ -65,7 +65,7 @@ function anidubTorrent($name = 'Anime_[720p]_ep01.mkv')
 
 $suite = new StrictTestSuite();
 
-$suite->test('the topic is read on the site the account names', function () {
+$suite->test('the topic is read on the site the account names', function (): void {
     ruTrackerChecker::reset();
     list($raw, $hash, $torrent) = anidubTorrent();
     Snoopy::queue(anidubTopicUrl(), 200, anidubTopicBody());
@@ -86,7 +86,7 @@ $suite->test('the topic is read on the site the account names', function () {
     strictAssertSame(1, ruTrackerChecker::$createCalls, 'the answer became a torrent');
 });
 
-$suite->test('no request is made in the clear', function () {
+$suite->test('no request is made in the clear', function (): void {
     ruTrackerChecker::reset();
     list($raw, $hash, $torrent) = anidubTorrent();
     Snoopy::queue(anidubTopicUrl(), 200, anidubTopicBody());
@@ -104,7 +104,7 @@ $suite->test('no request is made in the clear', function () {
     }
 });
 
-$suite->test('the comment url a torrent already carries is still matched', function () {
+$suite->test('the comment url a torrent already carries is still matched', function (): void {
     ruTrackerChecker::reset();
     list($raw, $hash, $torrent) = anidubTorrent();
     Snoopy::queue(anidubTopicUrl(), 200, anidubTopicBody());
@@ -122,7 +122,7 @@ $suite->test('the comment url a torrent already carries is still matched', funct
     );
 });
 
-$suite->test('the topic the comment url names is the topic read', function () {
+$suite->test('the topic the comment url names is the topic read', function (): void {
     ruTrackerChecker::reset();
     list($raw, $hash, $torrent) = anidubTorrent();
     Snoopy::queue(anidubTopicUrl(7), 200, anidubTopicBody());
@@ -138,7 +138,7 @@ $suite->test('the topic the comment url names is the topic read', function () {
     );
 });
 
-$suite->test('a torrent with no quality tag is not looked up at all', function () {
+$suite->test('a torrent with no quality tag is not looked up at all', function (): void {
     ruTrackerChecker::reset();
     list($raw, $hash, $torrent) = anidubTorrent('Anime_ep01.mkv');
 
@@ -152,7 +152,7 @@ $suite->test('a torrent with no quality tag is not looked up at all', function (
     strictAssertSame([], Snoopy::$requests, 'and asks for nothing');
 });
 
-$suite->test('a url on another host is not this handler\'s', function () {
+$suite->test('a url on another host is not this handler\'s', function (): void {
     ruTrackerChecker::reset();
     list($raw, $hash, $torrent) = anidubTorrent();
 

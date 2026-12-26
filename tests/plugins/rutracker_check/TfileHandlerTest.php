@@ -68,7 +68,7 @@ function tfileTorrent($name)
 
 $suite = new StrictTestSuite();
 
-$suite->test('with no origin configured the handler asks nothing and says why', function () {
+$suite->test('with no origin configured the handler asks nothing and says why', function (): void {
     tfileReset('');
     list($raw, $hash, $torrent) = tfileTorrent('current.mkv');
 
@@ -92,7 +92,7 @@ $suite->test('with no origin configured the handler asks nothing and says why', 
     strictAssertEnglish($line, 'the notice is a log line');
 });
 
-$suite->test('the notice is said once however many topics come through', function () {
+$suite->test('the notice is said once however many topics come through', function (): void {
     tfileReset('');
     foreach (['one.mkv', 'two.mkv', 'three.mkv'] as $name) {
         list($raw, $hash, $torrent) = tfileTorrent($name);
@@ -105,7 +105,7 @@ $suite->test('the notice is said once however many topics come through', functio
     );
 });
 
-$suite->test('the topic is read on the configured origin', function () {
+$suite->test('the topic is read on the configured origin', function (): void {
     tfileReset();
     list($raw, $hash, $torrent) = tfileTorrent('current.mkv');
     Snoopy::queue(tfileViewtopicUrl(1001), 200, tfileTopicBody($hash, 77));
@@ -120,7 +120,7 @@ $suite->test('the topic is read on the configured origin', function () {
     );
 });
 
-$suite->test('the replacement is downloaded from the configured origin', function () {
+$suite->test('the replacement is downloaded from the configured origin', function (): void {
     tfileReset();
     list($raw, $hash, $torrent) = tfileTorrent('old.mkv');
     list($newRaw, $newHash, $newTorrent) = tfileTorrent('new.mkv');
@@ -143,7 +143,7 @@ $suite->test('the replacement is downloaded from the configured origin', functio
     strictAssertSame(1, ruTrackerChecker::$createCalls, 'the answer became a torrent');
 });
 
-$suite->test('the retired domain is never asked for', function () {
+$suite->test('the retired domain is never asked for', function (): void {
     tfileReset();
     list($raw, $hash, $torrent) = tfileTorrent('old.mkv');
     list($newRaw, $newHash, $newTorrent) = tfileTorrent('new.mkv');
@@ -172,7 +172,7 @@ $suite->test('the retired domain is never asked for', function () {
 // else" is decided, and where the form it comes back in is settled. It runs
 // in its own process because the real loginmgr brings the real Snoopy with
 // it, and the fake above holds that name here.
-$suite->test('the real origin is the loginmgr Tfile account\'s, as loginmgr normalises it', function () {
+$suite->test('the real origin is the loginmgr Tfile account\'s, as loginmgr normalises it', function (): void {
     $root = testFindRepoRoot();
     $script = <<<'PHP'
 <?php
