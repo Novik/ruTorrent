@@ -49,18 +49,18 @@ function connectFailure($errno, $error, $expectedStatus, $expectedError)
 }
 
 $tests = [
-    'positive errno is never an HTTP status or another negative failure' => function () {
+    'positive errno is never an HTTP status or another negative failure' => function (): void {
         foreach ([110, 111, 100, 101, 10061] as $errno) {
             connectFailure($errno, 'Controlled socket failure', -102, 'connection failed (' . $errno . ')');
         }
     },
-    'zero and legacy negative errno preserve their categories' => function () {
+    'zero and legacy negative errno preserve their categories' => function (): void {
         foreach ([0 => 'connection failed (0)', -3 => 'socket creation failed (-3)',
             -4 => 'dns lookup failure (-4)', -5 => 'connection refused or timed out (-5)'] as $errno => $message) {
             connectFailure($errno, 'Controlled socket failure', $errno, $message);
         }
     },
-    'errno zero recognizes only the PHP resolver prefix without exposing raw text' => function () {
+    'errno zero recognizes only the PHP resolver prefix without exposing raw text' => function (): void {
         connectFailure(
             0,
             'php_network_getaddresses: getaddrinfo for private-host.test failed: Name or service not known',

@@ -80,7 +80,7 @@ class UnpackQuotaMissingTest extends TestCase
     {
         $this->quotaspaceRegistered(true);
         $asked = [];
-        spl_autoload_register(function ($class) use (&$asked) {
+        spl_autoload_register(function ($class) use (&$asked): void {
             $asked[] = $class;
         });
         $this->silentTaskWasAllowed();

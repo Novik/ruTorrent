@@ -142,7 +142,7 @@ $tests = [];
 foreach ($FIELDS as $field) {
     foreach ($PAYLOADS as $shape => $payload) {
         $tests["a {$field} that {$shape} does not become script"]
-            = function () use ($field, $payload) {
+            = function () use ($field, $payload): void {
                 $manager = litManager();
                 $_REQUEST = ['tracker.example_' . $field => $payload];
                 $manager->set();
@@ -156,7 +156,7 @@ foreach ($FIELDS as $field) {
     }
 }
 
-$tests['set() keeps a flag, a number and a text, and nothing else'] = function () {
+$tests['set() keeps a flag, a number and a text, and nothing else'] = function (): void {
     $manager = litManager();
     $_REQUEST = [
         'tracker.example_enabled' => '1, x: 1',
@@ -175,7 +175,7 @@ $tests['set() keeps a flag, a number and a text, and nothing else'] = function (
     $_REQUEST = [];
 };
 
-$tests['an unchecked box clears the flag'] = function () {
+$tests['an unchecked box clears the flag'] = function (): void {
     $manager = litManager();
     $manager->accounts['tracker.example']['enabled'] = 1;
     $_REQUEST = ['tracker.example_enabled' => '0'];
@@ -192,7 +192,7 @@ $tests['an unchecked box clears the flag'] = function () {
 // Which accounts are enabled is not what is being changed here. getAccount()
 // decided that with a php truth test on the same field, so the flag carries
 // that same answer -- as a flag rather than as whatever was sent.
-$tests['the flag carries the truth value the old code acted on'] = function () {
+$tests['the flag carries the truth value the old code acted on'] = function (): void {
     foreach ([['1', 1], ['0', 0], ['', 0], ['yes', 1]] as $case) {
         list($sent, $expected) = $case;
         $manager = litManager();
@@ -209,7 +209,7 @@ $tests['the flag carries the truth value the old code acted on'] = function () {
 
 // An array arrives whenever the parameter is named with brackets, and a
 // request chooses its own parameter names.
-$tests['a value that is not a scalar is not stored'] = function () {
+$tests['a value that is not a scalar is not stored'] = function (): void {
     $manager = litManager();
     $_REQUEST = [
         'tracker.example_login' => ['a', 'b'],
@@ -227,7 +227,7 @@ $tests['a value that is not a scalar is not stored'] = function () {
 
 // A cache file written before set() normalised anything still holds whatever
 // was put there, and get() reads it on the next page load.
-$tests['a store poisoned earlier is still emitted as data'] = function () {
+$tests['a store poisoned earlier is still emitted as data'] = function (): void {
     $manager = litManager();
     $manager->accounts['tracker.example']['enabled'] = '0, x: 0}; window.rutPwned = 1; void {y';
     $manager->accounts['tracker.example']['auto'] = '0; window.rutPwned = 1';
@@ -246,7 +246,7 @@ $tests['a store poisoned earlier is still emitted as data'] = function () {
 };
 
 // The same file is read by getInfo(), which action.php serves as json.
-$tests['the info answer is typed too'] = function () {
+$tests['the info answer is typed too'] = function (): void {
     $manager = litManager();
     $manager->accounts['tracker.example']['enabled'] = '1, x: 1';
     $manager->accounts['tracker.example']['auto'] = '86400abc';
@@ -257,7 +257,7 @@ $tests['the info answer is typed too'] = function () {
 
 // What the settings page reads back has to be what was typed, escaping and
 // all -- the point is that it arrives as data, not that it is thrown away.
-$tests['a login full of punctuation survives the round trip'] = function () {
+$tests['a login full of punctuation survives the round trip'] = function (): void {
     $login = "o'brien \"x\" <&> \\ /\n\t";
     $manager = litManager();
     $_REQUEST = ['tracker.example_login' => $login];
@@ -273,14 +273,14 @@ $tests['a login full of punctuation survives the round trip'] = function () {
 
 // An account name comes from a filename under plugins/loginmgr/accounts, and
 // was concatenated in as an unquoted key.
-$tests['an account name is a key, not syntax'] = function () {
+$tests['an account name is a key, not syntax'] = function (): void {
     $name = "x'}); window.rutPwned = 1; ({'y";
     $manager = litManager($name);
     $accounts = litAssignedValue($manager->get());
     litAssertTrue(array_key_exists($name, $accounts), 'The name is the key it is');
 };
 
-$tests['no account at all is still an object'] = function () {
+$tests['no account at all is still an object'] = function (): void {
     $manager = new ProbeLiteralManager();
     $manager->accounts = [];
     litAssertSame(

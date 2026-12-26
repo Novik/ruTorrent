@@ -98,7 +98,7 @@ class UserDirectoryTest extends TestCase
 
     public function testAStockInstallKeepsItsPaths()
     {
-        $this->withDefault('/home/bob/downloads', function () {
+        $this->withDefault('/home/bob/downloads', function (): void {
             $this->assertResolves('Movies', '/home/bob/downloads/Movies', '/');
             $this->assertResolves('/Movies', '/Movies', '/');
             $this->assertResolves('../x', '/home/bob/x', '/');
@@ -109,7 +109,7 @@ class UserDirectoryTest extends TestCase
 
     public function testARelativeValueIsUnderTheDefaultDirectoryInsideTheTop()
     {
-        $this->withDefault('/data/incoming', function () {
+        $this->withDefault('/data/incoming', function (): void {
             $this->assertResolves('Movies', '/data/incoming/Movies', '/data/');
             $this->assertResolves('../Movies', '/data/Movies', '/data/');
             $this->assertResolves('../../../etc', '/data/etc', '/data/');
@@ -119,7 +119,7 @@ class UserDirectoryTest extends TestCase
 
     public function testADefaultDirectoryOutsideTheTopIsNotUsed()
     {
-        $this->withDefault('/home/bob', function () {
+        $this->withDefault('/home/bob', function (): void {
             $this->assertResolves('Movies', '/data/Movies', '/data/');
             $this->assertResolves('/Movies', '/data/Movies', '/data/');
         });

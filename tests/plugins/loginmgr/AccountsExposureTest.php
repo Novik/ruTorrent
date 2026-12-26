@@ -61,7 +61,7 @@ function expManager($password)
 $secret = 'correct-horse-battery-staple';
 
 $tests = [
-    'the javascript on every page load carries no password' => function () use ($secret) {
+    'the javascript on every page load carries no password' => function () use ($secret): void {
         $javascript = expManager($secret)->get();
         expAssertTrue(
             strpos($javascript, $secret) === false,
@@ -76,14 +76,14 @@ $tests = [
             'The login is still shown in the settings page: ' . $javascript,
         );
     },
-    'an account with no password says so' => function () {
+    'an account with no password says so' => function (): void {
         $javascript = expManager('')->get();
         expAssertTrue(
             strpos($javascript, '"password_set":0') !== false,
             'An empty password must read as unset: ' . $javascript,
         );
     },
-    'the info answer carries no password' => function () use ($secret) {
+    'the info answer carries no password' => function () use ($secret): void {
         $info = expManager($secret)->getInfo();
         $json = json_encode($info);
         expAssertSame(1, count($info), 'One account was configured');
@@ -98,7 +98,7 @@ $tests = [
     },
     // What is stored is untouched: this is about what leaves the server, not
     // about forgetting the password.
-    'the stored account still holds its password' => function () use ($secret) {
+    'the stored account still holds its password' => function () use ($secret): void {
         $manager = expManager($secret);
         $manager->get();
         $manager->getInfo();

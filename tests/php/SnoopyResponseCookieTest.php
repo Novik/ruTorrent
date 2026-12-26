@@ -177,7 +177,7 @@ CURL;
     $tests = [];
     foreach (['socket' => 'http', 'curl' => 'https'] as $transport => $scheme) {
         $origin = $scheme . '://tracker.example';
-        $tests[$transport . ' real adapter cache retains a live tuple after unrelated deletion in either order'] = function () use ($transport, $scheme, $origin) {
+        $tests[$transport . ' real adapter cache retains a live tuple after unrelated deletion in either order'] = function () use ($transport, $scheme, $origin): void {
             require_once(__DIR__ . '/../../plugins/loginmgr/accounts.php');
             require_once(__DIR__ . '/../../plugins/loginmgr/accounts/RUTracker.php');
             $variants = [
@@ -221,7 +221,7 @@ CURL;
                 }
             }
         };
-        $tests[$transport . ' equal manual facade stays manual through unrelated deletion expiry and override'] = function () use ($transport, $origin, $scheme) {
+        $tests[$transport . ' equal manual facade stays manual through unrelated deletion expiry and override'] = function () use ($transport, $origin, $scheme): void {
             jarTick();
             $client = jarClient($transport, [jarReply(['sid=manual; Path=/private; Max-Age=2']), jarReply(['sid=; Path=/legacy; Max-Age=0']), jarReply(), jarReply()]);
             $client->cookies = ['sid' => 'manual', 'caller' => 'keep'];
@@ -245,7 +245,7 @@ CURL;
             $fresh->fetch($origin . '/public');
             jarSame(['sid=changed; caller=keep'], jarFields(jarRequests($fresh)[0]), 'The real cache retains a changed manual override');
         };
-        $tests[$transport . ' accepted deletion-only actions retain manual and derived retirement controls'] = function () use ($transport, $origin) {
+        $tests[$transport . ' accepted deletion-only actions retain manual and derived retirement controls'] = function () use ($transport, $origin): void {
             foreach (['sid=deleted; Path=/', 'sid=; Path=/; Max-Age=0'] as $deleted) {
                 $client = jarClient($transport, [jarReply([$deleted]), jarReply()]);
                 $client->cookies = ['sid' => 'manual', 'caller' => 'keep'];
@@ -261,7 +261,7 @@ CURL;
             $client->fetch($origin . '/');
             jarSame(['caller=keep'], jarFields(jarRequests($client)[0]), 'Header-only legacy sentinel deletion remains available');
         };
-        $tests[$transport . ' equal foreign jar values cannot protect another tuple facade'] = function () use ($transport, $scheme) {
+        $tests[$transport . ' equal foreign jar values cannot protect another tuple facade'] = function () use ($transport, $scheme): void {
             require_once(__DIR__ . '/../../plugins/loginmgr/accounts.php');
             foreach ([false, true] as $exportOther) {
                 $client = jarClient($transport, [jarReply(['sid=shared; Path=/; Max-Age=1']), jarReply(['sid=shared; Path=/']), jarReply()]);
@@ -283,7 +283,7 @@ CURL;
                 jarSame($exportOther ? ['sid=shared'] : [], jarFields(jarRequests($fresh)[0]), 'Only explicit export transfers facade provenance to the other tuple');
             }
         };
-        $tests[$transport . ' unrelated response headers cannot hide cookie acquisition or deletion'] = function () use ($transport, $origin) {
+        $tests[$transport . ' unrelated response headers cannot hide cookie acquisition or deletion'] = function () use ($transport, $origin): void {
             $padding = str_repeat("X-Policy: unrelated\r\n", 110);
             $client = jarClient($transport, ["HTTP/1.1 200 OK\r\n" . $padding . "Set-Cookie: sid=live; Path=/\r\n\r\n", "HTTP/1.1 200 OK\r\n" . $padding . "Set-Cookie: sid=; Max-Age=0; Path=/\r\n\r\n", jarReply()]);
             $client->fetch($origin . '/');
@@ -295,7 +295,7 @@ CURL;
             jarSame(['sid=live'], jarFields($wire[1]), 'Unrelated headers do not consume the cookie scan allowance');
             jarSame([], jarFields($wire[2]), 'A late deletion still retires its cookie');
         };
-        $tests[$transport . ' real adapter cache exports only accepted live response cookies'] = function () use ($transport, $scheme) {
+        $tests[$transport . ' real adapter cache exports only accepted live response cookies'] = function () use ($transport, $scheme): void {
             require_once(__DIR__ . '/../../plugins/loginmgr/accounts.php');
             require_once(__DIR__ . '/../../plugins/loginmgr/accounts/RUTracker.php');
             $variants = ['valid' => 'sid=session; Path=/', 'icann' => 'sid=refused; Domain=co.uk; Path=/',
@@ -323,7 +323,7 @@ CURL;
                 jarSame($kind === 'valid' ? ['sid=session'] : [], jarFields(jarRequests($fresh)[0]), 'Known refused or expired values never enter a fresh legacy cache: ' . $kind);
             }
         };
-        $tests[$transport . ' response cookies beyond the scan allowance cannot enter a fresh cache'] = function () use ($transport, $origin) {
+        $tests[$transport . ' response cookies beyond the scan allowance cannot enter a fresh cache'] = function () use ($transport, $origin): void {
             require_once(__DIR__ . '/../../plugins/loginmgr/accounts.php');
             $cookies = [];
             for ($i = 0; $i < 100; $i++) {
@@ -342,7 +342,7 @@ CURL;
             jarSame(false, strpos($fields[0], 'sid=unprocessed') !== false, 'An unprocessed cookie does not bypass its parser through storage');
             jarSame(50, count(explode('; ', $fields[0])), 'Only the live retained tuples are exported');
         };
-        $tests[$transport . ' empty response deletions survive a redirect login cache round trip'] = function () use ($transport, $origin) {
+        $tests[$transport . ' empty response deletions survive a redirect login cache round trip'] = function () use ($transport, $origin): void {
             require_once(__DIR__ . '/../../plugins/loginmgr/accounts.php');
             require_once(__DIR__ . '/../../plugins/loginmgr/accounts/RUTracker.php');
             $account = new ruTrackerAccount();
@@ -355,7 +355,7 @@ CURL;
             $fresh->fetch($origin . '/next');
             jarSame([], jarFields(jarRequests($fresh)[0]), 'A deleted value is absent from the saved facade');
         };
-        $tests[$transport . ' captures terminal response cookies without flattening caller state'] = function () use ($transport, $origin) {
+        $tests[$transport . ' captures terminal response cookies without flattening caller state'] = function () use ($transport, $origin): void {
             $client = jarClient($transport, [jarReply(['sid=response; Path=/']), jarReply()]);
             $client->cookies = ['manual' => 'yes'];
             jarSame(true, $client->fetch($origin . '/start'), 'The source completes');
@@ -363,33 +363,33 @@ CURL;
             jarSame(true, $client->fetch($origin . '/next'), 'An explicit reused fetch completes');
             jarSame(['manual=yes; sid=response'], jarFields(jarRequests($client)[1]), 'Manual and response cookies share one field');
         };
-        $tests[$transport . ' keeps host-only cookies off sibling and unrelated hosts'] = function () use ($transport, $origin, $scheme) {
+        $tests[$transport . ' keeps host-only cookies off sibling and unrelated hosts'] = function () use ($transport, $origin, $scheme): void {
             foreach (['sub.tracker.example', 'other.example', 'tracker.example.evil.test'] as $host) {
                 jarSame([], jarRoundTrip($transport, ['sid=private; Path=/'], $origin . '/', $scheme . '://' . $host . '/'), 'A host-only cookie stays on its source host');
             }
             jarSame(['sid=private'], jarRoundTrip($transport, ['sid=private'], $origin . '/', $scheme . '://TRACKER.EXAMPLE./'), 'DNS case and root dot normalize');
         };
-        $tests[$transport . ' accepts matching Domain and refuses widening and public suffixes'] = function () use ($transport, $scheme) {
+        $tests[$transport . ' accepts matching Domain and refuses widening and public suffixes'] = function () use ($transport, $scheme): void {
             jarSame(['sid=shared'], jarRoundTrip($transport, ['sid=shared; Domain=.example.co.uk; Path=/'], $scheme . '://a.example.co.uk/', $scheme . '://b.example.co.uk/'), 'A registrable parent Domain admits a sibling');
             foreach (['co.uk', 'github.io', 'a.ck', 'other.example', 'example.co.uk.', '', '127.0.0.1', 'xn--tst-qla.example'] as $domain) {
                 jarSame([], jarRoundTrip($transport, ['sid=bad; Domain=' . $domain], $scheme . '://a.example.co.uk/', $scheme . '://a.example.co.uk/'), 'An invalid Domain is refused: ' . $domain);
             }
             jarSame(['sid=ok'], jarRoundTrip($transport, ['sid=ok; Domain=www.ck'], $scheme . '://a.www.ck/', $scheme . '://b.www.ck/'), 'A PSL exception remains registrable');
         };
-        $tests[$transport . ' matches explicit and default Paths at segment boundaries'] = function () use ($transport, $origin) {
+        $tests[$transport . ' matches explicit and default Paths at segment boundaries'] = function () use ($transport, $origin): void {
             foreach (['/private' => true, '/private/item' => true, '/privateer' => false, '/' => false] as $path => $matches) {
                 jarSame($matches ? ['sid=private'] : [], jarRoundTrip($transport, ['sid=private; Path=/private'], $origin . '/start', $origin . $path), 'Path match: ' . $path);
             }
             jarSame([], jarRoundTrip($transport, ['sid=default'], $origin . '/private/login', $origin . '/public'), 'Default Path uses the source directory');
             jarSame(['sid=default'], jarRoundTrip($transport, ['sid=default; Path=invalid'], $origin . '/private/login', $origin . '/private/next'), 'Invalid explicit Path falls back to default');
         };
-        $tests[$transport . ' retains duplicate names and sorts longer Paths then creation order'] = function () use ($transport, $origin) {
+        $tests[$transport . ' retains duplicate names and sorts longer Paths then creation order'] = function () use ($transport, $origin): void {
             jarSame(['first=one; second=two; id=inner; id=base'], jarRoundTrip($transport, ['first=one; Path=/private', 'id=base; Path=/', 'second=two; Path=/private', 'id=inner; Path=/private'], $origin . '/', $origin . '/private/item'), 'Longer Paths sort before older root entries');
         };
-        $tests[$transport . ' preserves host-only and Domain tuples with the same name'] = function () use ($transport, $origin) {
+        $tests[$transport . ' preserves host-only and Domain tuples with the same name'] = function () use ($transport, $origin): void {
             jarSame(['id=host; id=domain'], jarRoundTrip($transport, ['id=host; Path=/', 'id=domain; Domain=tracker.example; Path=/'], $origin . '/', $origin . '/'), 'The host-only flag participates in tuple identity');
         };
-        $tests[$transport . ' applies expiry Max-Age precedence deletion empty values and saturation'] = function () use ($transport, $origin) {
+        $tests[$transport . ' applies expiry Max-Age precedence deletion empty values and saturation'] = function () use ($transport, $origin): void {
             $cookies = ['old=gone; Expires=Thu, 01 Jan 1970 00:00:00 GMT', 'override=kept; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=60', 'deleted=gone; Max-Age=0', 'negative=gone; Max-Age=-1', 'huge=kept; Max-Age=' . str_repeat('9', 100), 'empty=; Path=/', 'invalid=kept; Max-Age=bogus; Expires=bogus'];
             jarSame(['override=kept; huge=kept; empty=; invalid=kept'], jarRoundTrip($transport, $cookies, $origin . '/', $origin . '/'), 'Expiry rules select the live tuples');
             $client = jarClient($transport, [jarReply(['sid=old; Path=/']), jarReply(['sid=new; Path=/; Max-Age=0']), jarReply()]);
@@ -398,14 +398,14 @@ CURL;
             $client->fetch($origin . '/');
             jarSame([], jarFields(jarRequests($client)[2]), 'Max-Age deletion removes the stored tuple');
         };
-        $tests[$transport . ' preserves manual overrides including collisions with response values'] = function () use ($transport, $origin) {
+        $tests[$transport . ' preserves manual overrides including collisions with response values'] = function () use ($transport, $origin): void {
             foreach (['caller', 'response'] as $value) {
                 foreach (['/private', '/public'] as $path) {
                     jarSame(['sid=' . $value], jarRoundTrip($transport, ['sid=response; Path=/private'], $origin . '/', $origin . $path, ['sid' => $value]), 'Explicit caller cookies override matching and nonmatching response scope');
                 }
             }
         };
-        $tests[$transport . ' raw Cookie takes precedence as the sole case insensitive field'] = function () use ($transport, $origin) {
+        $tests[$transport . ' raw Cookie takes precedence as the sole case insensitive field'] = function () use ($transport, $origin): void {
             $client = jarClient($transport, [jarReply(['jar=secret']), jarReply()]);
             $client->cookies = ['manual' => 'secret'];
             $client->fetch($origin . '/');
@@ -414,7 +414,7 @@ CURL;
             $client->fetch($origin . '/');
             jarSame(['raw=only'], jarFields(jarRequests($client)[1]), 'The writer emits exactly the raw Cookie field');
         };
-        $tests[$transport . ' passcookies false prevents automatic import but keeps manual cookies'] = function () use ($transport, $origin) {
+        $tests[$transport . ' passcookies false prevents automatic import but keeps manual cookies'] = function () use ($transport, $origin): void {
             $client = jarClient($transport, [jarReply(['sid=secret']), jarReply()]);
             $client->cookies = ['manual' => 'yes'];
             $client->passcookies = false;
@@ -422,7 +422,7 @@ CURL;
             $client->fetch($origin . '/');
             jarSame(['manual=yes'], jarFields(jarRequests($client)[1]), 'Disabled automatic capture leaves caller cookies usable');
         };
-        $tests[$transport . ' explicit setcookies exports legacy facade without losing request scope'] = function () use ($transport, $origin, $scheme) {
+        $tests[$transport . ' explicit setcookies exports legacy facade without losing request scope'] = function () use ($transport, $origin, $scheme): void {
             $client = jarClient($transport, [jarReply(['sid=private; Path=/private']), jarReply(), jarReply()]);
             $client->fetch($origin . '/private/login');
             $client->setcookies();
@@ -433,7 +433,7 @@ CURL;
             jarSame([], jarFields($wire[1]), 'The exported facade cannot bypass Path');
             jarSame([], jarFields($wire[2]), 'The exported facade cannot bypass host-only scope');
         };
-        $tests[$transport . ' deletion does not resurrect an exported facade and changed manual values override'] = function () use ($transport, $origin) {
+        $tests[$transport . ' deletion does not resurrect an exported facade and changed manual values override'] = function () use ($transport, $origin): void {
             $client = jarClient($transport, [jarReply(['sid=old']), jarReply(['sid=old; Max-Age=0']), jarReply(), jarReply()]);
             $client->fetch($origin . '/');
             $client->setcookies();
@@ -445,7 +445,7 @@ CURL;
             $client->fetch($origin . '/');
             jarSame(['sid=manual'], jarFields(jarRequests($client)[3]), 'An explicitly changed caller value wins');
         };
-        $tests[$transport . ' does not import stale response headers after transport failure'] = function () use ($transport, $origin, $scheme) {
+        $tests[$transport . ' does not import stale response headers after transport failure'] = function () use ($transport, $origin, $scheme): void {
             $client = jarClient($transport, [jarReply(['sid=private']), false, jarReply()]);
             $client->fetch($origin . '/');
             jarSame(false, $client->fetch($scheme . '://failed.example/'), 'The transport fails');
@@ -453,7 +453,7 @@ CURL;
             $client->fetch($scheme . '://other.example/');
             jarSame([], jarFields(jarRequests($client)[$transport === 'socket' ? 1 : 2]), 'Stale response cookies never reach a later host');
         };
-        $tests[$transport . ' same-origin redirects obey Path and passcookies and retain upstream crossing policy'] = function () use ($transport, $origin, $scheme) {
+        $tests[$transport . ' same-origin redirects obey Path and passcookies and retain upstream crossing policy'] = function () use ($transport, $origin, $scheme): void {
             foreach ([true, false] as $enabled) {
                 $client = jarClient($transport, ["HTTP/1.1 302 Found\r\nSet-Cookie: root=yes; Path=/\r\nSet-Cookie: private=no; Path=/private\r\nLocation: /public\r\n\r\n", jarReply()]);
                 $client->passcookies = $enabled;
@@ -465,10 +465,10 @@ CURL;
             $client->fetch($scheme . '://a.example.co.uk/');
             jarSame([], jarFields(jarRequests($client)[1]), 'An origin crossing keeps upstream credential-drop policy');
         };
-        $tests[$transport . ' refuses malformed prefix and oversized cookie while keeping valid values'] = function () use ($transport, $origin) {
+        $tests[$transport . ' refuses malformed prefix and oversized cookie while keeping valid values'] = function () use ($transport, $origin): void {
             jarSame(['valid=yes'], jarRoundTrip($transport, ['invalid name=no', '__Secure-id=no', '__Host-id=no; Path=/', 'big=' . str_repeat('x', 4096), 'valid=yes'], $origin . '/', $origin . '/'), 'Rejected cookies do not displace an ordinary response cookie');
         };
-        $tests[$transport . ' bounds per-domain capacity and admits a full legitimate jar'] = function () use ($transport, $origin) {
+        $tests[$transport . ' bounds per-domain capacity and admits a full legitimate jar'] = function () use ($transport, $origin): void {
             $cookies = [];
             for ($i = 0; $i < 51; $i++) {
                 $cookies[] = 'c' . $i . '=v; Path=/';
@@ -480,7 +480,7 @@ CURL;
             jarSame(true, in_array('c50=v', explode('; ', $fields[0]), true), 'The newest cookie is admitted');
         };
     }
-    $tests['an expired insertion cannot evict live cookies from a full jar'] = function () {
+    $tests['an expired insertion cannot evict live cookies from a full jar'] = function (): void {
         $cookies = [];
         for ($i = 0; $i < 50; $i++) {
             $cookies[] = 'c' . $i . '=v';
@@ -491,17 +491,17 @@ CURL;
         $client->fetch('http://tracker.example/');
         jarSame(50, count(explode('; ', jarFields(jarRequests($client)[2])[0])), 'Immediate expiry removes no unrelated live tuple');
     };
-    $tests['a destination can replace a blocked source tuple before its next same-origin redirect'] = function () {
+    $tests['a destination can replace a blocked source tuple before its next same-origin redirect'] = function (): void {
         $client = jarClient('socket', ["HTTP/1.1 302 Found\r\nSet-Cookie: sid=source; Path=/\r\nLocation: http://tracker.example:8081/next\r\n\r\n", "HTTP/1.1 302 Found\r\nSet-Cookie: sid=destination; Path=/\r\nLocation: http://tracker.example:8081/last\r\n\r\n", jarReply()]);
         $client->fetch('http://tracker.example:8080/start');
         $wire = jarRequests($client);
         jarSame([], jarFields($wire[1]), 'The crossing suppresses the source tuple');
         jarSame(['sid=destination'], jarFields($wire[2]), 'The destination replacement owns the later same-origin hop');
     };
-    $tests['Domain matching requires a DNS label boundary'] = function () {
+    $tests['Domain matching requires a DNS label boundary'] = function (): void {
         jarSame([], jarRoundTrip('socket', ['sid=bad; Domain=tracker.example'], 'http://eviltracker.example/', 'http://eviltracker.example/'), 'A textual suffix is not a parent domain');
     };
-    $tests['delayed explicit setcookies does not restart Max-Age when automatic capture is disabled'] = function () {
+    $tests['delayed explicit setcookies does not restart Max-Age when automatic capture is disabled'] = function (): void {
         $client = jarClient('socket', [jarReply(['sid=short; Max-Age=1']), jarReply()]);
         $client->passcookies = false;
         $client->fetch('http://tracker.example/');
@@ -510,7 +510,7 @@ CURL;
         $client->fetch('http://tracker.example/');
         jarSame([], jarFields(jarRequests($client)[1]), 'Max-Age starts at response receipt rather than delayed explicit export');
     };
-    $tests['delayed import of expired cookies cannot displace a full live jar'] = function () {
+    $tests['delayed import of expired cookies cannot displace a full live jar'] = function (): void {
         foreach (['age', 'calendar'] as $mode) {
             $expiry = $mode === 'age' ? 'Max-Age=1' : 'Expires=' . gmdate('D, d M Y H:i:s \G\M\T', time() + 1);
             $cookies = [];
@@ -527,7 +527,7 @@ CURL;
             jarSame(50, count(explode('; ', jarFields(jarRequests($client)[2])[0])), 'Insertion-time expiry cannot evict live tuples');
         }
     };
-    $tests['cleared exported facade values do not remain in hidden provenance memory'] = function () {
+    $tests['cleared exported facade values do not remain in hidden provenance memory'] = function (): void {
         $plan = [];
         for ($i = 0; $i < 1000; $i++) {
             $plan[] = jarReply(['c' . $i . '=' . str_repeat('v', 4000)]);
@@ -547,7 +547,7 @@ CURL;
         }
         jarSame([], $provenance->getValue($client), 'A cleared facade releases hidden response values');
     };
-    $tests['capacity eviction honors recent Path use and preserves Secure cookies first'] = function () {
+    $tests['capacity eviction honors recent Path use and preserves Secure cookies first'] = function (): void {
         foreach ([false, true] as $secure) {
             $cookies = ['c0=protected; Path=/private' . ($secure ? '; Secure' : '')];
             for ($i = 1; $i < 50; $i++) {
@@ -560,7 +560,7 @@ CURL;
             jarSame(['c0=protected; c50=new'], jarFields(jarRequests($client)[2]), 'Recent use or Secure priority preserves the original private cookie');
         }
     };
-    $tests['global capacity remains bounded across distinct response hosts and visible on eviction'] = function () {
+    $tests['global capacity remains bounded across distinct response hosts and visible on eviction'] = function (): void {
         global $jarRoot;
         $plan = array_fill(0, 8, jarReply());
         $client = jarClient('socket', $plan);
@@ -587,7 +587,7 @@ CURL;
             'Capacity eviction is visible without cookie names or values',
         );
     };
-    $tests['one response accepts only its bounded cookie headers and refuses truncated or oversized lines'] = function () {
+    $tests['one response accepts only its bounded cookie headers and refuses truncated or oversized lines'] = function (): void {
         $cookies = [];
         for ($i = 0; $i < 110; $i++) {
             $cookies[] = 'c' . $i . '=v; Path=/' . $i;
@@ -612,7 +612,7 @@ CURL;
         $client->fetch('http://tracker.example/');
         jarSame(['big=' . str_repeat('x', 4093)], jarFields(jarRequests($client)[1]), 'The exact 4096-byte name/value bound is accepted');
     };
-    $tests['explicit setcookies cannot renew an already expired response'] = function () {
+    $tests['explicit setcookies cannot renew an already expired response'] = function (): void {
         $client = jarClient('socket', [jarReply(['sid=short; Max-Age=1']), jarReply()]);
         $client->fetch('http://tracker.example/');
         $client->setcookies();
@@ -622,7 +622,7 @@ CURL;
         $client->fetch('http://tracker.example/');
         jarSame([], jarFields(jarRequests($client)[1]), 'Exporting a facade cannot renew expired Max-Age');
     };
-    $tests['legacy setcookies without a fetched URL retains its manual facade'] = function () {
+    $tests['legacy setcookies without a fetched URL retains its manual facade'] = function (): void {
         $client = jarClient('socket', [jarReply()]);
         $client->headers = ['Set-Cookie: sid=legacy; Path=/private'];
         $client->setcookies();
@@ -630,7 +630,7 @@ CURL;
         $client->fetch('http://other.example/public');
         jarSame(['sid=legacy'], jarFields(jarRequests($client)[0]), 'An unattributed legacy cookie remains explicit manual input');
     };
-    $tests['setcookies preserves equal manual input and scopes a newly replaced manual value'] = function () {
+    $tests['setcookies preserves equal manual input and scopes a newly replaced manual value'] = function (): void {
         foreach (['response' => true, 'old' => false] as $manual => $kept) {
             $client = jarClient('socket', [jarReply(['sid=response; Path=/private']), jarReply()]);
             $client->cookies['sid'] = $manual;
@@ -640,14 +640,14 @@ CURL;
             jarSame($kept ? ['sid=response'] : [], jarFields(jarRequests($client)[1]), 'Only an equal preexisting caller value remains manual');
         }
     };
-    $tests['cross-port redirects suppress the saved jar but an explicit later fetch can reuse it'] = function () {
+    $tests['cross-port redirects suppress the saved jar but an explicit later fetch can reuse it'] = function (): void {
         $client = jarClient('socket', ["HTTP/1.1 302 Found\r\nSet-Cookie: sid=source; Path=/\r\nLocation: http://tracker.example:8081/next\r\n\r\n", jarReply(['dest=fresh']), jarReply()]);
         $client->fetch('http://tracker.example:8080/start');
         jarSame([], jarFields(jarRequests($client)[1]), 'The cross-port redirect does not revive source credentials');
         $client->fetch('http://tracker.example:8081/next');
         jarSame(['sid=source; dest=fresh'], jarFields(jarRequests($client)[2]), 'A new explicit request uses ordinary host and Path scope');
     };
-    $tests['HTTPS downgrade suppresses plain and Secure cookies but later destination redirects can set their own'] = function () {
+    $tests['HTTPS downgrade suppresses plain and Secure cookies but later destination redirects can set their own'] = function (): void {
         $client = jarClient('curl', ["HTTP/1.1 302 Found\r\nSet-Cookie: plain=source; Path=/\r\nSet-Cookie: secure=source; Secure; Path=/\r\nLocation: http://tracker.example/next\r\n\r\n", "HTTP/1.1 302 Found\r\nSet-Cookie: dest=fresh; Path=/\r\nLocation: http://tracker.example/last\r\n\r\n", jarReply()]);
         $client->proxy_proto = 'https';
         $client->fetch('https://tracker.example/start');
@@ -655,7 +655,7 @@ CURL;
         jarSame([], jarFields($wire[1]), 'A downgrade receives neither kind of source cookie');
         jarSame(['dest=fresh'], jarFields($wire[2]), 'The destination can establish its own cookie on its subsequent same-origin hop');
     };
-    $tests['redirect login preserves the facade session saved and loaded by existing loginmgr adapters'] = function () {
+    $tests['redirect login preserves the facade session saved and loaded by existing loginmgr adapters'] = function (): void {
         require_once(__DIR__ . '/../../plugins/loginmgr/accounts.php');
         $login = jarClient('socket', ["HTTP/1.1 302 Found\r\nSet-Cookie: sid=redirect-session; Path=/private\r\nLocation: /private/landing\r\n\r\n", jarReply()]);
         $login->fetch('http://tracker.example/private/login');
@@ -668,7 +668,7 @@ CURL;
         $fresh->fetch('http://tracker.example/private/item');
         jarSame(['sid=redirect-session'], jarFields(jarRequests($fresh)[0]), 'The cached redirect session remains usable');
     };
-    $tests['loginmgr stores its unchanged flat schema and loads it into a fresh client'] = function () {
+    $tests['loginmgr stores its unchanged flat schema and loads it into a fresh client'] = function (): void {
         require_once(__DIR__ . '/../../plugins/loginmgr/accounts.php');
         $login = jarClient('socket', [jarReply(['sid=session; Path=/private'])]);
         $login->fetch('http://tracker.example/private/login');
@@ -682,7 +682,7 @@ CURL;
         $fresh->fetch('http://tracker.example/public');
         jarSame(['sid=session'], jarFields(jarRequests($fresh)[0]), 'A loaded legacy session retains existing flat request behavior');
     };
-    $tests['Secure prefix and overwrite protection retain HTTPS scope on a reused client'] = function () {
+    $tests['Secure prefix and overwrite protection retain HTTPS scope on a reused client'] = function (): void {
         $client = jarClient('curl', [jarReply(['sid=secret; Secure; Path=/', '__Secure-ok=yes; Secure', '__Host-ok=yes; Secure; Path=/', '__Host-no=no; Secure; Path=/private', '__Host-domain=no; Secure; Path=/; Domain=tracker.example']), jarReply()]);
         $client->fetch('https://tracker.example/');
         $client->fetch('https://tracker.example/');
@@ -698,7 +698,7 @@ CURL;
         jarSame([], jarFields($wire[3]), 'HTTP cannot set Secure or overwrite a secure cookie');
         jarSame(['sid=secret; __Secure-ok=yes; __Host-ok=yes'], jarFields($wire[4]), 'The original HTTPS cookies remain intact');
     };
-    $tests['the HTTP writer sends scoped cookies over a real loopback connection'] = function () {
+    $tests['the HTTP writer sends scoped cookies over a real loopback connection'] = function (): void {
         global $jarRoot;
         $root = $jarRoot . '/http';
         mkdir($root, 0700);
@@ -720,13 +720,13 @@ CURL;
     };
 
 
-    $tests['chain reset before another same-origin redirect'] = function () {
+    $tests['chain reset before another same-origin redirect'] = function (): void {
         $client = jarClient('socket', ["HTTP/1.1 302 Found\r\nSet-Cookie: sid=source; Path=/\r\nLocation: http://tracker.example:8081/next\r\n\r\n", jarReply(), "HTTP/1.1 302 Found\r\nLocation: /last\r\n\r\n", jarReply()]);
         $client->fetch('http://tracker.example:8080/start');
         $client->fetch('http://tracker.example:8081/start');
         jarSame(['sid=source'], jarFields(jarRequests($client)[3]), 'The new deliberate chain clears old blocked keys');
     };
-    $tests['deferred capture after toggling automatic capture'] = function () {
+    $tests['deferred capture after toggling automatic capture'] = function (): void {
         $client = jarClient('socket', [jarReply(['sid=old']), jarReply(['sid=new']), jarReply()]);
         $client->fetch('http://tracker.example/');
         $client->passcookies = false;
@@ -735,36 +735,36 @@ CURL;
         $client->fetch('http://tracker.example/');
         jarSame(['sid=new'], jarFields(jarRequests($client)[2]), 'A new response has its own deferred-capture flag');
     };
-    $tests['pathless URL uses root cookie path'] = function () {
+    $tests['pathless URL uses root cookie path'] = function (): void {
         jarSame(['sid=ok'], jarRoundTrip('socket', ['sid=ok; Path=/'], 'http://tracker.example/', 'http://tracker.example'), 'A pathless URL targets root');
     };
-    $tests['oversized attribute header is refused'] = function () {
+    $tests['oversized attribute header is refused'] = function (): void {
         $client = jarClient('socket', [jarReply(['sid=bad; Ignore=' . str_repeat('x', 8200)]), jarReply()]);
         $client->_maxlinelen = 16384;
         $client->fetch('http://tracker.example/');
         $client->fetch('http://tracker.example/');
         jarSame([], jarFields(jarRequests($client)[1]), 'The complete response header is bounded independently of name/value');
     };
-    $tests['cookie name whitespace is trimmed'] = function () {
+    $tests['cookie name whitespace is trimmed'] = function (): void {
         jarSame(['sid=ok'], jarRoundTrip('socket', ['sid =ok'], 'http://tracker.example/', 'http://tracker.example/'), 'The cookie name is trimmed');
     };
-    $tests['cookie value whitespace is trimmed'] = function () {
+    $tests['cookie value whitespace is trimmed'] = function (): void {
         jarSame(['sid=ok'], jarRoundTrip('socket', ['sid= ok'], 'http://tracker.example/', 'http://tracker.example/'), 'The cookie value is trimmed');
     };
-    $tests['uppercase Domain replaces lowercase tuple'] = function () {
+    $tests['uppercase Domain replaces lowercase tuple'] = function (): void {
         $client = jarClient('socket', [jarReply(['sid=upper; Domain=TRACKER.EXAMPLE']), jarReply(['sid=lower; Domain=tracker.example']), jarReply()]);
         $client->fetch('http://tracker.example/');
         $client->fetch('http://tracker.example/');
         $client->fetch('http://tracker.example/');
         jarSame(['sid=lower'], jarFields(jarRequests($client)[2]), 'Domain case does not create separate identities');
     };
-    $tests['foreign Domain cannot seed the victim jar'] = function () {
+    $tests['foreign Domain cannot seed the victim jar'] = function (): void {
         jarSame([], jarRoundTrip('socket', ['sid=attack; Domain=victim.example'], 'http://attacker.example/', 'http://victim.example/'), 'An unrelated source cannot seed a destination cookie');
     };
-    $tests['Host prefix requires explicit root Path'] = function () {
+    $tests['Host prefix requires explicit root Path'] = function (): void {
         jarSame([], jarRoundTrip('curl', ['__Host-sid=bad; Secure'], 'https://tracker.example/', 'https://tracker.example/'), 'Default root Path cannot replace explicit root Path for Host prefix');
     };
-    $tests['stale entries are purged between receipt and quota enforcement'] = function () {
+    $tests['stale entries are purged between receipt and quota enforcement'] = function (): void {
         $cookies = [];
         for ($i = 0; $i < 50; $i++) {
             $cookies[] = 'c' . $i . '=v';
@@ -792,7 +792,7 @@ CURL;
         jarSame(true, strpos($fields[0], 'c0=v') !== false, 'A cookie expiring during transport frees quota before insertion');
         jarSame(50, count(explode('; ', $fields[0])), 'Expiry before quota leaves fifty live entries');
     };
-    $tests['replacement preserves original creation rank'] = function () {
+    $tests['replacement preserves original creation rank'] = function (): void {
         $client = jarClient('socket', [jarReply(['a=old; Path=/','b=old; Path=/']),jarReply(['a=new; Path=/']),jarReply()]);
         $client->fetch('http://tracker.example/');
         $client->fetch('http://tracker.example/');
@@ -800,7 +800,7 @@ CURL;
         jarSame(['a=new; b=old'], jarFields(jarRequests($client)[2]), 'Replacement preserves its tuple creation rank');
     };
     foreach (['child','parent','path'] as $overlap) {
-        $tests['secure overwrite ' . $overlap . ' overlap'] = function () use ($overlap) {
+        $tests['secure overwrite ' . $overlap . ' overlap'] = function () use ($overlap): void {
             global $jarRoot;
             $secure = 'sid=secret; Secure; Path=' . ($overlap === 'path' ? '/private' : '/') . ($overlap === 'child' ? '; Domain=example.com' : '');
             $attack = 'sid=attack; Path=' . ($overlap === 'path' ? '/public' : '/') . ($overlap === 'parent' ? '; Domain=example.com' : '');
@@ -812,7 +812,7 @@ CURL;
             jarSame($overlap === 'path' ? ['sid=attack'] : [], jarFields(jarRequests($client)[2]), 'Secure overwrite checks both domain directions and only overlapping paths');
         };
     }
-    $tests['per-domain overflow preserves unrelated host cookies'] = function () {
+    $tests['per-domain overflow preserves unrelated host cookies'] = function (): void {
         $cookies = [];
         for ($i = 0;$i < 51;$i++) {
             $cookies[] = 'c' . $i . '=v';
@@ -823,7 +823,7 @@ CURL;
         $client->fetch('http://old.example/');
         jarSame(['old=kept'], jarFields(jarRequests($client)[2]), 'Domain overflow may evict only that domain');
     };
-    $tests['positive deferred import actually captures while disabled'] = function () {
+    $tests['positive deferred import actually captures while disabled'] = function (): void {
         $client = jarClient('socket', [jarReply(['sid=live; Max-Age=60']),jarReply()]);
         $client->passcookies = false;
         $client->fetch('http://tracker.example/');

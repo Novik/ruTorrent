@@ -250,7 +250,7 @@ function discoveryAction($blocked, $check)
 }
 
 $tests = [
-    'a discovery write that was refused is not reported as success' => function () {
+    'a discovery write that was refused is not reported as success' => function (): void {
         global $discoveryBase;
         $accounts = discoverySeed();
         discoveryBlockWrite();
@@ -274,7 +274,7 @@ $tests = [
             'The list this request answers from is still the one that was discovered',
         );
     },
-    'an accounts directory that cannot be read is not a discovery of nothing' => function () {
+    'an accounts directory that cannot be read is not a discovery of nothing' => function (): void {
         $locked = discoveryUnreadableDir();
         try {
             discoveryFailedEnumeration($locked);
@@ -282,11 +282,11 @@ $tests = [
             @chmod($locked, 0700);
         }
     },
-    'an accounts directory that is not there is not a discovery of nothing' => function () {
+    'an accounts directory that is not there is not a discovery of nothing' => function (): void {
         global $discoveryBase;
         discoveryFailedEnumeration($discoveryBase . '/absent');
     },
-    'a discovery write that was made reports success' => function () {
+    'a discovery write that was made reports success' => function (): void {
         $accounts = discoverySeed();
         $manager = new DiscoveryManager();
         discoveryAssert($manager->obtain($accounts) === true, 'A discovery that was written answers true');
@@ -297,8 +297,8 @@ $tests = [
             'The durable list is the one that was discovered',
         );
     },
-    'the action reports a discovery it could not write' => function () {
-        discoveryAction(true, function ($head, $body, $settings) {
+    'the action reports a discovery it could not write' => function (): void {
+        discoveryAction(true, function ($head, $body, $settings): void {
             discoveryAssert(strpos($head, ' 500 ') !== false, 'The action reports HTTP 500');
             discoveryAssert(
                 preg_match('/^Content-Type: text\/plain; charset=UTF-8\r?$/mi', $head) === 1,
@@ -311,8 +311,8 @@ $tests = [
             discoveryAssert(!is_file($settings . '/loginmgr.dat'), 'Nothing durable was left behind');
         });
     },
-    'the action answers a discovery it could write' => function () {
-        discoveryAction(false, function ($head, $body, $settings) {
+    'the action answers a discovery it could write' => function (): void {
+        discoveryAction(false, function ($head, $body, $settings): void {
             discoveryAssert(strpos($head, ' 200 ') !== false, 'A written discovery still answers HTTP 200');
             discoveryAssert(is_array(json_decode($body, true)), 'The answer is the json account list');
             discoveryAssert(is_file($settings . '/loginmgr.dat'), 'The discovered list is durable');

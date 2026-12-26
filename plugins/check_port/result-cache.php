@@ -138,7 +138,7 @@ function check_port_cache_finish($cache, $name, $key, $token, $response)
         return;
     }
     $consequence = 'next check will run directly';
-    check_port_cache_locked($name, function () use ($cache, $name, $key, $token, $response, $consequence) {
+    check_port_cache_locked($name, function () use ($cache, $name, $key, $token, $response, $consequence): void {
         $entry = ['__hash__' => $name];
         if ($cache->get($entry) && ($entry['generation'] ?? null) === $token) {
             if (!$cache->set(['__hash__' => $name, 'generation' => $token,

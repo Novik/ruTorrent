@@ -291,7 +291,7 @@ function coRefresh($name, $client)
 }
 
 $tests = [
-    'the shipped configuration names no origin for any of the four' => function () {
+    'the shipped configuration names no origin for any of the four' => function (): void {
         global $coAccounts;
         foreach ($coAccounts as $name => $nfo) {
             coSame(
@@ -311,7 +311,7 @@ $tests = [
         }
     },
 
-    'with no origin the refresh sends nothing at all, and says what to set' => function () use ($coTemp) {
+    'with no origin the refresh sends nothing at all, and says what to set' => function () use ($coTemp): void {
         global $coAccounts;
         $listener = coListen($coTemp);
         try {
@@ -348,7 +348,7 @@ $tests = [
         }
     },
 
-    'with no origin no URL is claimed, so no caller can select the account' => function () {
+    'with no origin no URL is claimed, so no caller can select the account' => function (): void {
         global $coAccounts;
         foreach ($coAccounts as $name => $nfo) {
             coConfigure($nfo[0], '');
@@ -361,7 +361,7 @@ $tests = [
         }
     },
 
-    'the selection path says why it claims nothing, without a refresh' => function () {
+    'the selection path says why it claims nothing, without a refresh' => function (): void {
         global $coAccounts;
         // commonAccount::test() is the whole of what getAccount() consults, and
         // a download or a search reaches it with no check() ahead of it. Asking
@@ -395,7 +395,7 @@ $tests = [
         }
     },
 
-    'a configured origin is where the landing page and the credentials go' => function () use ($coTemp) {
+    'a configured origin is where the landing page and the credentials go' => function () use ($coTemp): void {
         global $coAccounts;
         foreach ($coAccounts as $name => $nfo) {
             list($setting, $landing, $post, $body) = $nfo;
@@ -419,7 +419,7 @@ $tests = [
         }
     },
 
-    'a configured origin claims its own host and nothing that merely looks like it' => function () {
+    'a configured origin claims its own host and nothing that merely looks like it' => function (): void {
         global $coAccounts;
         $paths = ['ABTorrents' => '/login.php', 'RevolutionTT' => '/login.php',
             'Tfile' => '/forum/dl.php?t=1', 'Redacted' => '/login.php'];
@@ -441,7 +441,7 @@ $tests = [
         }
     },
 
-    'a value that is not an https origin disables the account and is not quoted' => function () use ($coTemp) {
+    'a value that is not an https origin disables the account and is not quoted' => function () use ($coTemp): void {
         global $coAccounts;
         $listener = coListen($coTemp);
         try {
@@ -489,7 +489,7 @@ $tests = [
         }
     },
 
-    'no account names a tracker domain in its own source any more' => function () {
+    'no account names a tracker domain in its own source any more' => function (): void {
         global $coAccounts;
         foreach ($coAccounts as $name => $nfo) {
             $source = file_get_contents(__DIR__ . '/../../../plugins/loginmgr/accounts/' . $name . '.php');
@@ -510,7 +510,7 @@ $tests = [
         }
     },
 
-    'the accounts that name their own site are left as they are' => function () {
+    'the accounts that name their own site are left as they are' => function (): void {
         global $coAccounts;
         $configurable = array_keys($coAccounts);
         $configurable[] = 'YggTorrent';

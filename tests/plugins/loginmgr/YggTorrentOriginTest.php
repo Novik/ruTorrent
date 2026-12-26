@@ -186,7 +186,7 @@ function yggPosts($client)
 }
 
 $tests = [
-    'the setting reaches the account when accounts.php is first included from a method' => function () {
+    'the setting reaches the account when accounts.php is first included from a method' => function (): void {
         yggSame(
             true,
             array_key_exists('yggTorrentOrigin', $GLOBALS),
@@ -194,14 +194,14 @@ $tests = [
         );
     },
 
-    'the shipped default names no origin' => function () {
+    'the shipped default names no origin' => function (): void {
         yggSame('', $GLOBALS['yggTorrentOrigin'], 'plugins/loginmgr/conf.php leaves the origin to the user');
         yggSame('', (new YggTorrentAccount())->url, 'and so the account has no site');
     },
 
     // ---- the automatic refresh (update.php -> checkAuto() -> check()) -------
 
-    'the refresh posts the credentials to the configured origin' => function () {
+    'the refresh posts the credentials to the configured origin' => function (): void {
         yggConfigure('https://yggtorrent.example');
         $account = new YggProbeAccount();
         $client = new YggProbeClient();
@@ -223,7 +223,7 @@ $tests = [
         yggSame(1, $account->data->stored, 'the renewed session is cached');
     },
 
-    'the refresh of an unconfigured account sends nothing, and says so once' => function () {
+    'the refresh of an unconfigured account sends nothing, and says so once' => function (): void {
         yggConfigure('');
         yggResetLog();
         $account = new YggProbeAccount();
@@ -240,7 +240,7 @@ $tests = [
         }
     },
 
-    'the base class with no site never logs in, and says so once' => function () {
+    'the base class with no site never logs in, and says so once' => function (): void {
         yggResetLog();
         $account = new YggProbeSitelessAccount();
         yggSame('', $account->url, 'the base class names no site');
@@ -259,7 +259,7 @@ $tests = [
 
     // ---- selection by a URL (getAccount() -> test()) and the download -------
 
-    'a download link on a look-alike host neither selects the account nor gets its credentials' => function () {
+    'a download link on a look-alike host neither selects the account nor gets its credentials' => function (): void {
         yggConfigure('https://yggtorrent.example');
         $account = new YggProbeAccount();
         $url = 'https://ygg-lookalike.example/engine/download_torrent?id=1';
@@ -276,7 +276,7 @@ $tests = [
         yggSame([], $client->requests, 'and no request, let alone a credential POST, leaves for that host');
     },
 
-    'a download link is claimed on the configured host only' => function () {
+    'a download link is claimed on the configured host only' => function (): void {
         yggConfigure('https://yggtorrent.example');
         $account = new YggProbeAccount();
         $cases = [
@@ -302,7 +302,7 @@ $tests = [
         }
     },
 
-    'a download on the configured host logs in there' => function () {
+    'a download on the configured host logs in there' => function (): void {
         yggConfigure('https://yggtorrent.example');
         $account = new YggProbeAccount();
         $url = 'https://yggtorrent.example/engine/download_torrent?id=7';
@@ -316,7 +316,7 @@ $tests = [
         yggSame(1, $account->data->stored, 'the session is cached');
     },
 
-    'an unconfigured account claims no download link, and says so once' => function () {
+    'an unconfigured account claims no download link, and says so once' => function (): void {
         yggConfigure('');
         yggResetLog();
         $account = new YggProbeAccount();
@@ -332,7 +332,7 @@ $tests = [
 
     // ---- the configured value ----------------------------------------------
 
-    'a configured origin is folded and keeps its port' => function () {
+    'a configured origin is folded and keeps its port' => function (): void {
         foreach ([
             'https://yggtorrent.example' => 'https://yggtorrent.example',
             'https://yggtorrent.example/' => 'https://yggtorrent.example',
@@ -349,7 +349,7 @@ $tests = [
         }
     },
 
-    'a value that is not an https origin disables the account' => function () {
+    'a value that is not an https origin disables the account' => function (): void {
         foreach ([
             'http://yggtorrent.example', 'yggtorrent.example', 'https://user:pass@yggtorrent.example',
             'https://user@yggtorrent.example', 'https://yggtorrent.example/engine', 'https://yggtorrent.example?x=1',
@@ -382,7 +382,7 @@ $tests = [
 
     // ---- the landing request -----------------------------------------------
 
-    'the credentials are posted only after the landing page answered' => function () {
+    'the credentials are posted only after the landing page answered' => function (): void {
         yggConfigure('https://yggtorrent.example');
         foreach ([200 => 1, 204 => 1, 302 => 0, 403 => 0, 503 => 0] as $status => $posts) {
             $client = new YggProbeClient();

@@ -97,7 +97,7 @@ function requestsWithServer($check)
 }
 
 $failures = 0;
-requestsWithServer(function ($address) use (&$failures) {
+requestsWithServer(function ($address) use (&$failures): void {
     $cases = [
         'an unsupported method is refused as plain text' => ['PUT', '', ' 405 ', 'Method Not Allowed'],
         'a cross-origin POST is refused as plain text' => ['POST', '', ' 403 ', 'Forbidden'],

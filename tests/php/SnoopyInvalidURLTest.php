@@ -28,7 +28,7 @@ class SnoopyInvalidURLClient extends Snoopy
 }
 
 $tests = [
-    'the refusal statuses keep the numbers callers compare against' => function () {
+    'the refusal statuses keep the numbers callers compare against' => function (): void {
         // A status below 100 means no reply arrived; the number says which
         // refusal it was, and callers read the number rather than the
         // constant -- plugins/rss/rss.php tests $cli->status for -100 to
@@ -37,7 +37,7 @@ $tests = [
         invalidURLAssert(Snoopy::RESPONSE_BODY_FAILED === -101, 'A refused request reports -101');
         invalidURLAssert(Snoopy::SOCKET_CONNECT_FAILED === -102, 'A failed connection reports -102');
     },
-    'malformed URL encoding does not throw' => function () {
+    'malformed URL encoding does not throw' => function (): void {
         foreach (['http://example.test:99999/path', 'http://:'] as $url) {
             invalidURLAssert(Snoopy::linkencode($url) === $url, 'Malformed input remains available for fetch refusal');
         }
@@ -46,7 +46,7 @@ $tests = [
             'Valid URLs retain their encoding',
         );
     },
-    'both fetch doors discard a prior success on an invalid URL' => function () {
+    'both fetch doors discard a prior success on an invalid URL' => function (): void {
         foreach (['fetch', 'fetchComplex'] as $method) {
             foreach (['http://example.test:99999/path', 'http://:', '/relative', '//example.test/path'] as $url) {
                 $client = new SnoopyInvalidURLClient();
@@ -77,7 +77,7 @@ $tests = [
             }
         }
     },
-    'URL cookies work on host-only and explicit-port addresses' => function () {
+    'URL cookies work on host-only and explicit-port addresses' => function (): void {
         foreach (['http://fixture.test', 'http://fixture.test:80', 'http://fixture.test/'] as $url) {
             $client = new SnoopyInvalidURLClient();
             $client->proxy_host = $client->proxy_port = '';

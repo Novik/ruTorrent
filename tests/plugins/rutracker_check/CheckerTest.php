@@ -223,7 +223,7 @@ class CheckerTest
     public function testMissingRatioViewIsForwardedAsAttributeOnly()
     {
         $this->resetFakes();
-        $this->withDebugLog(function () {
+        $this->withDebugLog(function (): void {
             $this->stageTorrents();
             rXMLRPCRequest::queue('d.hash', true, true, []);
             $this->queueViews(
@@ -274,7 +274,7 @@ class CheckerTest
     public function testUnreadableViewListForwardsEveryRatioViewAsAttributeOnly()
     {
         $this->resetFakes();
-        $this->withDebugLog(function () {
+        $this->withDebugLog(function (): void {
             $this->stageTorrents();
             rXMLRPCRequest::queue('d.hash', true, true, []);
             $this->queueViews(['main', 'rat_2', 'rat_9'], false); // nothing queued: view.list faults
