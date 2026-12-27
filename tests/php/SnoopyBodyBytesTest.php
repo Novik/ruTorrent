@@ -95,21 +95,21 @@ PHP;
 }
 
 $tests = [
-    'a literal zero response is not EOF' => function () {
+    'a literal zero response is not EOF' => function (): void {
         list($client) = bodyBytesRequest(false, '', '0');
         bodyBytesAssert($client->results === '0', 'The one-byte HTTP response must be retained');
     },
-    'the socket request sends zero with its content length' => function () {
+    'the socket request sends zero with its content length' => function (): void {
         list($client, $request) = bodyBytesRequest(false, '0');
         bodyBytesAssert($request['body'] === '0', 'The receiver must read the socket POST body');
         bodyBytesAssert(preg_match('/^Content-Length: 1\r?$/mi', $request['headers']) === 1, 'Zero needs content length 1');
     },
-    'the curl request sends zero with its content length' => function () {
+    'the curl request sends zero with its content length' => function (): void {
         list($client, $request) = bodyBytesRequest(true, '0');
         bodyBytesAssert($request['body'] === '0', 'The receiver must read the curl POST body');
         bodyBytesAssert(preg_match('/^Content-Length: 1\r?$/mi', $request['headers']) === 1, 'Zero needs content length 1');
     },
-    'curl sends a leading at sign literally' => function () {
+    'curl sends a leading at sign literally' => function (): void {
         $file = tempnam(sys_get_temp_dir(), 'snoopy-body-');
         try {
             $body = '@' . $file;
@@ -130,7 +130,7 @@ $tests = [
     // These shapes are the ones a transport could read as something other than
     // bytes: a local filename, curl options, shell metacharacters, and the line
     // breaks curl -d strips out of the input it reads from a file.
-    'both transports put the same bytes on the wire for every body shape' => function () {
+    'both transports put the same bytes on the wire for every body shape' => function (): void {
         $file = tempnam(sys_get_temp_dir(), 'snoopy-body-');
         try {
             bodyBytesAssert(file_put_contents($file, 'canary') === 6, 'The local canary is written');
@@ -185,7 +185,7 @@ $tests = [
             unlink($file);
         }
     },
-    'empty and ordinary bodies keep their bytes on both transports' => function () {
+    'empty and ordinary bodies keep their bytes on both transports' => function (): void {
         foreach ([false, true] as $curl) {
             foreach (['', 'plain=body&value=0'] as $body) {
                 list($client, $request) = bodyBytesRequest($curl, $body);

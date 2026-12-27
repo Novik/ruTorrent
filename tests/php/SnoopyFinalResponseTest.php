@@ -118,7 +118,7 @@ function finalRequests($client)
 $tests = [];
 foreach (['socket' => 'http', 'curl' => 'https'] as $transport => $scheme) {
     $url = $scheme . '://origin.test/start';
-    $tests[$transport . ' exposes only final headers status and body after 100 and 103'] = function () use ($transport, $url) {
+    $tests[$transport . ' exposes only final headers status and body after 100 and 103'] = function () use ($transport, $url): void {
         $interim = "HTTP/1.1 100 Continue\r\nSet-Cookie: early=wrong\r\nLocation: /wrong\r\nContent-Encoding: gzip\r\n\r\n"
             . "HTTP/1.1 103 Early Hints\r\nSet-Cookie: hints=wrong\r\nLast-Modified: Thu, 01 Jan 1970 00:00:00 GMT\r\n\r\n";
         $final = "HTTP/1.1 200 OK\r\nSet-Cookie: final=right\r\nETag: final\r\nContent-Disposition: attachment; filename=\"final.torrent\"\r\n\r\n";
@@ -135,7 +135,7 @@ foreach (['socket' => 'http', 'curl' => 'https'] as $transport => $scheme) {
         $client->setcookies();
         finalSame(['final' => 'right'], $client->cookies, 'Flat legacy cookies take only the final block');
     };
-    $tests[$transport . ' follows only the final redirect and forwards only its cookie'] = function () use ($transport, $scheme, $url) {
+    $tests[$transport . ' follows only the final redirect and forwards only its cookie'] = function () use ($transport, $scheme, $url): void {
         $target = $scheme . '://origin.test/next';
         $client = finalClient($transport, [
             ["HTTP/1.1 103 Early Hints\r\nLocation: /wrong\r\nSet-Cookie: early=wrong\r\n\r\n"
@@ -150,7 +150,7 @@ foreach (['socket' => 'http', 'curl' => 'https'] as $transport => $scheme) {
         finalSame('Cookie: final=right', $requests[1]['cookie'], 'No interim cookie reaches the next request');
         finalSame(0, $client->_redirectdepth, 'The existing request-state contract still unwinds');
     };
-    $tests[$transport . ' refuses an interim-only response without publishing its metadata'] = function () use ($transport, $url) {
+    $tests[$transport . ' refuses an interim-only response without publishing its metadata'] = function () use ($transport, $url): void {
         $client = finalClient($transport, [["HTTP/1.1 103 Early Hints\r\nSet-Cookie: early=wrong\r\n\r\n", '']]);
         finalSame(false, $client->fetch($url), 'An interim answer is not a completed response');
         finalSame(Snoopy::RESPONSE_BODY_FAILED, $client->status, 'A missing final response has refusal status');
@@ -160,7 +160,7 @@ foreach (['socket' => 'http', 'curl' => 'https'] as $transport => $scheme) {
         $client->setcookies();
         finalSame([], $client->cookies, 'Explicit setcookies cannot revive interim metadata');
     };
-    $tests[$transport . ' keeps 101 Switching Protocols as the final response'] = function () use ($transport, $url) {
+    $tests[$transport . ' keeps 101 Switching Protocols as the final response'] = function () use ($transport, $url): void {
         $client = finalClient($transport, [["HTTP/1.1 101 Switching Protocols\r\nUpgrade: test\r\n\r\n", 'switched']]);
         $client->maxredirs = 0;
         finalSame(true, $client->fetch($url), 'A 101 answer is final, not a provisional block');
@@ -168,7 +168,7 @@ foreach (['socket' => 'http', 'curl' => 'https'] as $transport => $scheme) {
         finalSame('switched', $client->results, 'The bytes after the 101 block are its body');
         finalSame('test', trim($client->get_header('Upgrade')), 'The 101 headers are published');
     };
-    $tests[$transport . ' retains ordinary final gzip non-success and literal-zero responses'] = function () use ($transport, $url) {
+    $tests[$transport . ' retains ordinary final gzip non-success and literal-zero responses'] = function () use ($transport, $url): void {
         $body = 'decoded final body';
         $client = finalClient($transport, [["HTTP/1.1 404 Not Found\r\n0\r\nContent-Encoding: gzip\r\n\r\n", gzencode($body)]]);
         finalSame(true, $client->fetch($url), 'A non-success HTTP answer is still fetched');
@@ -185,7 +185,7 @@ foreach (['socket' => 'http', 'curl' => 'https'] as $transport => $scheme) {
         'prefixed header' => ['X-Foo-Content-Encoding: gzip', 'plain', true, 'plain'],
         'space before colon' => ['Content-Encoding : gzip', 'plain', true, 'plain'],
     ] as $label => $case) {
-        $tests[$transport . ' parses Content-Encoding ' . $label] = function () use ($transport, $url, $case) {
+        $tests[$transport . ' parses Content-Encoding ' . $label] = function () use ($transport, $url, $case): void {
             $client = finalClient($transport, [["HTTP/1.1 200 OK\r\n" . $case[0] . "\r\n\r\n", $case[1]]]);
             finalSame($case[2], $client->fetch($url), 'Fetch result for ' . $case[0]);
             finalSame($case[3], $client->results, 'Response body for ' . $case[0]);
@@ -198,13 +198,13 @@ foreach (['socket' => 'http', 'curl' => 'https'] as $transport => $scheme) {
 }
 // The cap bounds the socket reader. The curl path hands over curl's dump, and
 // curl stops a stream of 1xx blocks by its own header limit or by -m.
-$tests['socket accepts the most interim responses one answer may carry'] = function () {
+$tests['socket accepts the most interim responses one answer may carry'] = function (): void {
     $interim = str_repeat("HTTP/1.1 103 Early Hints\r\nLink: </a.css>; rel=preload\r\n\r\n", Snoopy::MAX_INTERIM_RESPONSES);
     $client = finalClient('socket', [[$interim . "HTTP/1.1 200 OK\r\n\r\n", 'body']]);
     finalSame(true, $client->fetch('http://origin.test/start'), 'A final response after the allowed interim blocks completes');
     finalSame('body', $client->results, 'The final body is delivered');
 };
-$tests['socket refuses an interim response past the cap without reading on'] = function () {
+$tests['socket refuses an interim response past the cap without reading on'] = function (): void {
     // The peer stays open and sends nothing more, so a reader that kept going
     // past the cap would wait for the read timeout and report -100 instead.
     $interim = str_repeat("HTTP/1.1 100 Continue\r\n\r\n", Snoopy::MAX_INTERIM_RESPONSES + 1);
@@ -217,7 +217,7 @@ $tests['socket refuses an interim response past the cap without reading on'] = f
     finalSame([], $client->headers, 'No headers are published');
     finalSame('', $client->results, 'No body is published');
 };
-$tests['curl removes proxy CONNECT metadata before the final HTTP2 origin response'] = function () {
+$tests['curl removes proxy CONNECT metadata before the final HTTP2 origin response'] = function (): void {
     $client = finalClient('curl', [["HTTP/1.1 200 Arbitrary tunnel phrase\r\nSet-Cookie: proxy=wrong\r\nLocation: /proxy\r\nContent-Encoding: gzip\r\n\r\n"
         . "HTTP/2 200\r\nETag: final\r\n\r\n", 'origin']]);
     $client->maxredirs = 0;
@@ -227,7 +227,7 @@ $tests['curl removes proxy CONNECT metadata before the final HTTP2 origin respon
     finalSame(false, $client->get_header('Set-Cookie'), 'Proxy cookies are absent');
     finalSame(false, $client->_redirectaddr, 'Proxy Location is absent');
 };
-$tests['curl CONNECT followed by TLS failure never publishes an origin response'] = function () {
+$tests['curl CONNECT followed by TLS failure never publishes an origin response'] = function (): void {
     $client = finalClient('curl', [["HTTP/1.1 200 Arbitrary tunnel phrase\r\nSet-Cookie: proxy=wrong\r\n\r\n", 'partial', 28]]);
     finalSame(false, $client->fetch('https://origin.test/start'), 'The TLS failure remains a curl error');
     finalSame(28, $client->status, 'curl exit code is preserved');

@@ -151,8 +151,8 @@ function ttEveryRequestWellFormed($requests)
 $tests = [
     // The control: a session id of the shape the forum really issues is
     // spliced in as it stands, and the credentials are posted to it.
-    'a clean session id is posted to exactly the named target' => function () {
-        ttLogin('3f6a1c0e9b', function ($requests) {
+    'a clean session id is posted to exactly the named target' => function (): void {
+        ttLogin('3f6a1c0e9b', function ($requests): void {
             ttAssert(count($requests) === 2, 'The credential POST is made');
             ttEveryRequestWellFormed($requests);
             ttAssert(
@@ -164,8 +164,8 @@ $tests = [
     },
     // A space needs no control character to break the request line: it is
     // what a server's parser reads as the end of the target.
-    'a space in the session id reaches no request line' => function () {
-        ttLogin('3f6a HTTP/1.0', function ($requests) {
+    'a space in the session id reaches no request line' => function (): void {
+        ttLogin('3f6a HTTP/1.0', function ($requests): void {
             ttEveryRequestWellFormed($requests);
             foreach ($requests as $wire) {
                 ttAssert(
@@ -177,8 +177,8 @@ $tests = [
     },
     // parse_url() replaces a control character in the target with "_" and
     // keeps what followed, so the bytes behind it reach the request line too.
-    'a carriage return in the session id reaches no request line' => function () {
-        ttLogin("3f6a\rX-Injected: yes", function ($requests) {
+    'a carriage return in the session id reaches no request line' => function (): void {
+        ttLogin("3f6a\rX-Injected: yes", function ($requests): void {
             ttEveryRequestWellFormed($requests);
             foreach ($requests as $wire) {
                 ttAssert(
@@ -188,8 +188,8 @@ $tests = [
             }
         });
     },
-    'a tab in the session id reaches no request line' => function () {
-        ttLogin("3f6a\tmore", function ($requests) {
+    'a tab in the session id reaches no request line' => function (): void {
+        ttLogin("3f6a\tmore", function ($requests): void {
             ttEveryRequestWellFormed($requests);
             foreach ($requests as $wire) {
                 ttAssert(
@@ -204,8 +204,8 @@ $tests = [
     // The request is then one a server accepts, asking about a session the
     // form never named -- which is why the bound declines the capture
     // instead of truncating it.
-    'a control character in the session id posts no credentials' => function () {
-        ttLogin("3f6a\x01tail", function ($requests) {
+    'a control character in the session id posts no credentials' => function (): void {
+        ttLogin("3f6a\x01tail", function ($requests): void {
             ttEveryRequestWellFormed($requests);
             foreach ($requests as $wire) {
                 ttAssert(
@@ -219,8 +219,8 @@ $tests = [
             }
         });
     },
-    'a DEL byte in the session id posts no credentials' => function () {
-        ttLogin("3f6a\x7ftail", function ($requests) {
+    'a DEL byte in the session id posts no credentials' => function (): void {
+        ttLogin("3f6a\x7ftail", function ($requests): void {
             ttEveryRequestWellFormed($requests);
             foreach ($requests as $wire) {
                 ttAssert(
@@ -232,8 +232,8 @@ $tests = [
     },
     // A path written in UTF-8 is a target servers accept today, and the bound
     // is on whitespace and control characters, not on byte values.
-    'a session id of bytes over 0x7f is still followed' => function () {
-        ttLogin("3f6a\xc3\xa9", function ($requests) {
+    'a session id of bytes over 0x7f is still followed' => function (): void {
+        ttLogin("3f6a\xc3\xa9", function ($requests): void {
             ttAssert(count($requests) === 2, 'The credential POST is made');
             ttEveryRequestWellFormed($requests);
             ttAssert(

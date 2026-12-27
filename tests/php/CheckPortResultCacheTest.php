@@ -8,7 +8,7 @@ class CheckPortResultCacheTest extends TestCase
 {
     public function testActionReusesOnlyAnIdenticalInit()
     {
-        $this->withProfile(function ($root) {
+        $this->withProfile(function ($root): void {
             $cases = [
                 ['alice', 6881, '192.0.2.1', 'a', 1],
                 ['alice', 6881, '192.0.2.1', 'a', 1],
@@ -40,7 +40,7 @@ class CheckPortResultCacheTest extends TestCase
     public function testUpdateAndForcePortBypassMatchingCache()
     {
         foreach (['init-setport', 'update', 'setport'] as $mode) {
-            $this->withProfile(function ($root) use ($mode) {
+            $this->withProfile(function ($root) use ($mode): void {
                 $this->action($root);
                 $this->action($root, $mode);
                 $this->assertEquals(2, $this->providerCalls($root), "$mode checks the provider again");
@@ -53,7 +53,7 @@ class CheckPortResultCacheTest extends TestCase
     public function testClosedResultIsCheckedAgainOnInit()
     {
         foreach ([[], ['PRIMARY_IPV6' => 'v6']] as $settings) {
-            $this->withProfile(function ($root) use ($settings) {
+            $this->withProfile(function ($root) use ($settings): void {
                 $calls = $settings === [] ? 1 : 2;
                 $closed = ['CLOSED_IPV4' => '1'] + $settings;
                 [$response] = $this->action($root, 'init', $closed);
@@ -71,7 +71,7 @@ class CheckPortResultCacheTest extends TestCase
 
     public function testFailedRefreshDoesNotLeaveTheOlderResult()
     {
-        $this->withProfile(function ($root) {
+        $this->withProfile(function ($root): void {
             $this->action($root);
             $this->assertTrue(array_key_exists('response', $this->readEntry($root)), 'the first result is stored');
             unlink($this->cachePath($root) . '.lock');
@@ -87,7 +87,7 @@ class CheckPortResultCacheTest extends TestCase
 
     public function testGuardFollowsProfileMask()
     {
-        $this->withCacheProfile(function () {
+        $this->withCacheProfile(function (): void {
             $previous = $GLOBALS['profileMask'];
             $GLOBALS['profileMask'] = 0640;
             try {
@@ -110,7 +110,7 @@ class CheckPortResultCacheTest extends TestCase
 
     public function testResultExpiresAtConfiguredAge()
     {
-        $this->withProfile(function ($root) {
+        $this->withProfile(function ($root): void {
             $this->action($root);
             $path = $this->cachePath($root);
             $entry = $this->readEntry($root);
@@ -125,7 +125,7 @@ class CheckPortResultCacheTest extends TestCase
 
     public function testZeroTTLLeavesExistingCacheUntouched()
     {
-        $this->withProfile(function ($root) {
+        $this->withProfile(function ($root): void {
             $this->action($root);
             $path = $this->cachePath($root);
             $before = file_get_contents($path);
@@ -141,7 +141,7 @@ class CheckPortResultCacheTest extends TestCase
 
     public function testOmittedTTLUsesTheOneHourDefault()
     {
-        $this->withProfile(function ($root) {
+        $this->withProfile(function ($root): void {
             $this->action($root);
             $path = $this->cachePath($root);
             $entry = $this->readEntry($root);
@@ -163,7 +163,7 @@ class CheckPortResultCacheTest extends TestCase
 
     public function testUnknownFamilyIsNeverPublished()
     {
-        $this->withProfile(function ($root) {
+        $this->withProfile(function ($root): void {
             $settings = ['PRIMARY_IPV6' => 'v6'];
             [$result] = $this->action($root, 'init', ['UNKNOWN_IPV6' => '1'] + $settings);
             $this->assertTrue($result['ipv4_status'] === 2 && $result['ipv6_status'] === 0, 'mixed result reaches caller');
@@ -178,7 +178,7 @@ class CheckPortResultCacheTest extends TestCase
 
     public function testFailedLookupIsReusedOnlyForIPv6WithoutARoute()
     {
-        $this->withProfile(function ($root) {
+        $this->withProfile(function ($root): void {
             $settings = ['PRIMARY_IPV6' => 'v6'];
             [$failed] = $this->action($root, 'init', $settings, '', 'alice', 6882, '');
             $this->assertTrue($failed === [
@@ -190,7 +190,7 @@ class CheckPortResultCacheTest extends TestCase
             $this->assertTrue($found['ipv4'] === '198.51.100.7' && $found['ipv4_status'] === 2, 'next init looks up IPv4 again');
             $this->assertEquals(3, $this->providerCalls($root), 'the failed lookup was not reused');
         });
-        $this->withProfile(function ($root) {
+        $this->withProfile(function ($root): void {
             $failedIPv6 = ['PRIMARY_IPV6' => 'v6', 'IPV6_ADDRESS' => '198.51.100.7'];
             $expected = [
                 'ipv4' => '192.0.2.2', 'ipv4_port' => 6882, 'ipv4_status' => 2,
@@ -212,7 +212,7 @@ class CheckPortResultCacheTest extends TestCase
             $this->assertTrue($lost === $expected, 'a lost IPv6 route checks again');
             $this->assertEquals(5, $this->providerCalls($root), 'the result with a route was not reused');
         });
-        $this->withProfile(function ($root) {
+        $this->withProfile(function ($root): void {
             $this->action($root, 'init', ['PRIMARY_IPV6' => 'v6'], '', 'alice', 6882, '192.0.2.2', '');
             [$cached] = $this->action($root, 'init', ['PRIMARY_IPV6' => 'v6'], '', 'alice', 6882, '192.0.2.2', '');
             $this->assertTrue($cached === [
@@ -225,7 +225,7 @@ class CheckPortResultCacheTest extends TestCase
 
     public function testSkippedFamilyWithDisabledErrorLogHasNoPhpDiagnostic()
     {
-        $this->withProfile(function ($root) {
+        $this->withProfile(function ($root): void {
             $settings = ['PRIMARY_IPV6' => 'v6', 'CHECK_TIMEOUT' => '2', 'SPEND_IPV4_BUDGET' => '1'];
             [$response, $log] = $this->action($root, 'init', $settings, 'error_log');
             $this->assertTrue($response === [
@@ -244,7 +244,7 @@ class CheckPortResultCacheTest extends TestCase
             ['FAILOVER_IPV6' => 'v6-alternate'],
             ['CHECK_TIMEOUT' => '5'],
         ] as $change) {
-            $this->withProfile(function ($root) use ($change) {
+            $this->withProfile(function ($root) use ($change): void {
                 $settings = ['PRIMARY_IPV6' => 'v6'];
                 $this->action($root, 'init', $settings);
                 $this->action($root, 'init', $settings);
@@ -257,7 +257,7 @@ class CheckPortResultCacheTest extends TestCase
 
     public function testDeadlineSkippedFamilyIsNeverReused()
     {
-        $this->withProfile(function ($root) {
+        $this->withProfile(function ($root): void {
             $settings = ['PRIMARY_IPV6' => 'v6', 'CHECK_TIMEOUT' => '2'];
             [$partial, $log] = $this->action($root, 'init', ['SPEND_IPV4_BUDGET' => '1'] + $settings);
             $this->assertTrue($partial['ipv4_status'] === 2, 'IPv4 completed successfully before IPv6 was skipped');
@@ -279,7 +279,7 @@ class CheckPortResultCacheTest extends TestCase
 
     public function testLiveFailureWithMatchingFallbackBypassesAndInvalidatesCache()
     {
-        $this->withProfile(function ($root) {
+        $this->withProfile(function ($root): void {
             $this->action($root);
             [$response, $log] = $this->action($root, 'init', ['FAIL_LIVE' => '1']);
             $this->assertTrue($response['ipv4_port'] === 6882, 'failed RPC uses the matching settings fallback');
@@ -295,7 +295,7 @@ class CheckPortResultCacheTest extends TestCase
     public function testMalformedLiveResponseFallsBackToConfiguredPort()
     {
         foreach (['partial' => 'unexpected RPC response', 'port' => 'invalid listen port'] as $invalid => $reason) {
-            $this->withProfile(function ($root) use ($invalid, $reason) {
+            $this->withProfile(function ($root) use ($invalid, $reason): void {
                 [$response, $log] = $this->action($root, 'init', ['BAD_LIVE' => $invalid]);
                 $this->assertTrue($response['ipv4_port'] === 6882, "$invalid response falls back to settings");
                 $this->assertTrue(strpos($log, $reason) !== false, "$invalid response has a classified diagnostic");
@@ -308,7 +308,7 @@ class CheckPortResultCacheTest extends TestCase
     public function testForcePortUsesReadbackAfterEverySetterReply()
     {
         foreach (['success' => '7000', 'denied' => '6882', 'lost' => '7000'] as $outcome => $port) {
-            $this->withProfile(function ($root) use ($outcome, $port) {
+            $this->withProfile(function ($root) use ($outcome, $port): void {
                 [$response, $log] = $this->action($root, 'setport', ['SET_OUTCOME' => $outcome, 'READBACK_PORT' => $port]);
                 $this->assertTrue($response['ipv4_port'] === (int) $port, "$outcome setter reply uses readback");
                 $this->assertTrue(file_get_contents($root . '/rpc-trace') === 'SR', 'one setter followed by one quiet live read');
@@ -323,7 +323,7 @@ class CheckPortResultCacheTest extends TestCase
 
     public function testUnavailableReadbackDoesNotCheckAnOldPort()
     {
-        $this->withProfile(function ($root) {
+        $this->withProfile(function ($root): void {
             $this->action($root);
             [$response, $log] = $this->action($root, 'setport', ['READBACK_FAIL' => '1']);
             $this->assertTrue($response === [
@@ -354,7 +354,7 @@ class CheckPortResultCacheTest extends TestCase
             ['.lock', 'directory', ' could not store generation'],
             ['.guard', 'dangling link', '.guard could not be opened'],
         ] as [$suffix, $blocker, $reason]) {
-            $this->withProfile(function ($root) use ($suffix, $blocker, $reason) {
+            $this->withProfile(function ($root) use ($suffix, $blocker, $reason): void {
                 mkdir($root . '/settings');
                 $blocked = $this->cachePath($root) . $suffix;
                 if ($blocker === 'directory') {
@@ -372,13 +372,13 @@ class CheckPortResultCacheTest extends TestCase
 
     public function testCacheFailuresKeepTheirCause()
     {
-        $this->withProfile(function ($root) {
+        $this->withProfile(function ($root): void {
             [$response, $log] = $this->action($root, 'init', ['CACHE_ERROR' => 'settings unreadable']);
             $this->assertTrue($response['ipv4_status'] === 2, 'a failed cache setup still returns the provider result');
             $this->assertTrue($this->messages($log) === [basename($this->cachePath($root)) . ' could not initialize result cache (settings unreadable); checking without result cache'], 'the setup failure keeps its cause');
             $this->assertTrue(!file_exists($this->cachePath($root)), 'a failed cache setup stores nothing');
         });
-        $this->withCacheProfile(function ($log) {
+        $this->withCacheProfile(function ($log): void {
             $cache = new class {
                 public function get(&$entry)
                 {
@@ -406,7 +406,7 @@ class CheckPortResultCacheTest extends TestCase
             'random_bytes' => ["$name cannot create generation: random_bytes unavailable"],
             'bin2hex' => ["$name cannot create generation: bin2hex unavailable"],
         ] as $disabled => $reasons) {
-            $this->withProfile(function ($root) use ($disabled, $reasons) {
+            $this->withProfile(function ($root) use ($disabled, $reasons): void {
                 [$response, $log] = $this->action($root, 'init', [], $disabled);
                 $this->assertTrue($response['ipv4_status'] === 2, "$disabled leaves the provider check usable");
                 $expected = array_map(function ($reason) {
@@ -426,7 +426,7 @@ class CheckPortResultCacheTest extends TestCase
             'lock' => ['', 'could not store result'],
             'guard' => ['.guard', 'is a directory'],
         ] as $target => [$suffix, $reason]) {
-            $this->withProfile(function ($root) use ($target, $suffix, $reason) {
+            $this->withProfile(function ($root) use ($target, $suffix, $reason): void {
                 [$response, $log] = $this->action($root, 'init', ['BLOCK_RESULT_STORE' => $target]);
                 $this->assertTrue($response['ipv4_status'] === 2, "$target publication failure preserves the provider response");
                 $this->assertTrue(!array_key_exists('response', $this->readEntry($root)), "$target refused publication leaves no cached response");
@@ -441,7 +441,7 @@ class CheckPortResultCacheTest extends TestCase
 
     public function testAnOlderCheckCannotOverwriteANewerRefresh()
     {
-        $this->withCacheProfile(function () {
+        $this->withCacheProfile(function (): void {
             $cache = new rCache();
             mkdir(FileUtil::getSettingsPath() . '/unavailable.dat.guard');
             $key = check_port_cache_key(6881, '192.0.2.1', ['provider', false], [[], []], 15, ['ipv4' => false, 'ipv6' => true]);

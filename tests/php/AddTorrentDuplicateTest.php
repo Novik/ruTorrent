@@ -214,7 +214,7 @@ class AddTorrentDuplicateTest extends TestCase
 
     public function testJsonResultsCountFilesDroppedByMaxFileUploads()
     {
-        ExpectedDiagnostics::expect(['/^Warning: .*Maximum number of allowable file uploads has been exceeded/'], function () {
+        ExpectedDiagnostics::expect(['/^Warning: .*Maximum number of allowable file uploads has been exceeded/'], function (): void {
             $this->upload(
                 false,
                 ['one.torrent', 'two.torrent', 'three.torrent', 'four.torrent'],
@@ -237,7 +237,7 @@ class AddTorrentDuplicateTest extends TestCase
         // Leave the POST unread there to give the script the same empty inputs.
         $rejects = PHP_VERSION_ID >= 80600;
         $warnings = $rejects ? [] : ['/^Warning: .*POST Content-Length of [0-9]+ bytes exceeds the limit/'];
-        ExpectedDiagnostics::expect($warnings, function () use ($rejects) {
+        ExpectedDiagnostics::expect($warnings, function () use ($rejects): void {
             $this->upload(false, ['one.torrent', 'two.torrent'], 0, [], [
                 'query' => '?json_results=1&torrent_file_count=2',
                 'ini' => ['-d', $rejects ? 'enable_post_data_reading=0' : 'post_max_size=128'],

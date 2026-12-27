@@ -47,7 +47,7 @@ function selAssertSame($expected, $actual, $message)
 }
 
 $tests = [
-    'an account is chosen by the url host, not by a substring of the url' => function () {
+    'an account is chosen by the url host, not by a substring of the url' => function (): void {
         // A prefix match accepts https://tracker.example@evil.test/ (the name
         // is userinfo) and https://tracker.example.evil.test/ (the name is one
         // label of a longer domain); matching the name anywhere accepts
@@ -87,7 +87,7 @@ $tests = [
         }
     },
 
-    'a url may not weaken the scheme its site is configured with' => function () {
+    'a url may not weaken the scheme its site is configured with' => function (): void {
         // Matched over http, an https site would have this account's cookies
         // put on the wire in clear by the very first request, before any
         // redirect could upgrade it -- and the url can arrive from a feed.
@@ -107,7 +107,7 @@ $tests = [
         }
     },
 
-    'an https url still reaches a site whose own scheme is http' => function () {
+    'an https url still reaches a site whose own scheme is http' => function (): void {
         // The other direction costs nothing to allow: an https url to a site
         // that really is http-only simply fails to connect.
         $account = new ProbeHttpSiteAccount();
@@ -115,7 +115,7 @@ $tests = [
         selAssertSame(true, (bool) $account->test('http://http-only.example/x'), 'so is its own scheme');
     },
 
-    'no account claims a url whose host it does not own' => function () {
+    'no account claims a url whose host it does not own' => function (): void {
         // A net rather than a proof: each account is asked about urls that
         // carry its own name but are served by someone else. It cannot know
         // every path a given tracker requires, so a rejection here may be for
@@ -156,7 +156,7 @@ $tests = [
         selAssertSame(true, $asked > 0, 'accounts were found to ask');
     },
 
-    'a url with no host at all matches nothing' => function () {
+    'a url with no host at all matches nothing' => function (): void {
         $asked = 0;
         foreach (get_declared_classes() as $class) {
             if (!is_subclass_of($class, 'commonAccount') || $class === 'ProbeHttpSiteAccount') {

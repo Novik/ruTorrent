@@ -129,7 +129,7 @@ $tests = [
     // byte means on the way there depends on LC_CTYPE. The peer's count is
     // the end condition: both transports must deliver as many bytes as the
     // request declared, and the same ones.
-    'both transports deliver a binary body whole in every installed locale' => function () {
+    'both transports deliver a binary body whole in every installed locale' => function (): void {
         $bodies = [
             'a sequence that is no character in any locale' => "name=\xc3\xa9\x80\xfe\xff",
             'every byte from 0x80 up' => 'name=' . implode('', array_map('chr', range(0x80, 0xff))),
@@ -177,7 +177,7 @@ $tests = [
     },
     // A body the curl transport hands over through a file leaves no file
     // behind, and leaves none a second user on the host could have read.
-    'the curl transport leaves no readable copy of the body behind' => function () {
+    'the curl transport leaves no readable copy of the body behind' => function (): void {
         $directory = FileUtil::getTempDirectory();
         $before = glob($directory . 'rutorrent-*');
         $result = binaryBodyRequest(true, "secret=\xc3\xa9\x80\xfe\xff&password=s3cret");
@@ -195,7 +195,7 @@ $tests = [
     // wrapper records the arguments curl is called with and the mode of any
     // file among them. A body on the command line is readable in the process
     // table, and a body in a file every user can read is no better.
-    'the body is handed over as a file no other user can read' => function () {
+    'the body is handed over as a file no other user can read' => function (): void {
         $directory = FileUtil::getTempDirectory();
         $record = $directory . 'binary-body-record-' . getmypid();
         $wrapper = $directory . 'binary-body-curl-' . getmypid();

@@ -108,7 +108,7 @@ trait AdditionCallerFixtures
         // The method files assign to $this->aliases, so they are included in a
         // scope where that is the table being built -- and with include rather
         // than require_once, because one process builds several tables.
-        $load = Closure::bind(function () use ($php, $files) {
+        $load = Closure::bind(function () use ($php, $files): void {
             foreach ($files as $file) {
                 include($php . $file);
             }

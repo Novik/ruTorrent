@@ -160,8 +160,8 @@ $tests = [
     // line, and fgets() keeps that line's CRLF in $client->headers. Those two
     // bytes are not part of the value, and the request that sends them ends
     // its own header block one line early.
-    'an attributeless Set-Cookie leaves the search request intact' => function () {
-        katSearch("Set-Cookie: sess=abc\r\n", function ($requests) {
+    'an attributeless Set-Cookie leaves the search request intact' => function (): void {
+        katSearch("Set-Cookie: sess=abc\r\n", function ($requests): void {
             katAssert(count($requests) === 2, 'The search is the second request');
             $wire = $requests[1];
             katAssert(
@@ -181,8 +181,8 @@ $tests = [
     // Two attributeless cookies: the "; " the writer puts between crumbs
     // follows a value that has already ended the line, so it starts a field
     // line of its own.
-    'two attributeless cookies ride one Cookie line' => function () {
-        katSearch("Set-Cookie: a=x\r\nSet-Cookie: b=y\r\n", function ($requests) {
+    'two attributeless cookies ride one Cookie line' => function (): void {
+        katSearch("Set-Cookie: a=x\r\nSet-Cookie: b=y\r\n", function ($requests): void {
             $wire = $requests[1];
             katAssert(
                 in_array('Cookie: a=x; b=y', katFieldLines($wire), true),
@@ -199,8 +199,8 @@ $tests = [
     // still goes out -- with the offending bytes in its Cookie header. A
     // bounded capture may instead name no cookie at all, and then the engine
     // makes no search request. Either way, no request may carry the bytes.
-    'a control character inside the value never reaches the wire' => function () {
-        katSearch("Set-Cookie: a=x\rX-Injected: 1\r\n", function ($requests) {
+    'a control character inside the value never reaches the wire' => function (): void {
+        katSearch("Set-Cookie: a=x\rX-Injected: 1\r\n", function ($requests): void {
             foreach ($requests as $wire) {
                 katAssert(
                     preg_match('/\r(?!\n)/', $wire) !== 1,
@@ -213,8 +213,8 @@ $tests = [
             }
         });
     },
-    'a control character inside the name never reaches the wire' => function () {
-        katSearch("Set-Cookie: a\rX-Injected: 1=v\r\n", function ($requests) {
+    'a control character inside the name never reaches the wire' => function (): void {
+        katSearch("Set-Cookie: a\rX-Injected: 1=v\r\n", function ($requests): void {
             foreach ($requests as $wire) {
                 katAssert(
                     preg_match('/\r(?!\n)/', $wire) !== 1,
@@ -229,8 +229,8 @@ $tests = [
     },
     // The engine reads the jar the writer reads, so the deletion the writer
     // honours is honoured here too.
-    'a cookie with attributes still reaches the search request' => function () {
-        katSearch("Set-Cookie: sess=abc; path=/; HttpOnly\r\n", function ($requests) {
+    'a cookie with attributes still reaches the search request' => function (): void {
+        katSearch("Set-Cookie: sess=abc; path=/; HttpOnly\r\n", function ($requests): void {
             katAssert(
                 in_array('Cookie: sess=abc', katFieldLines($requests[1]), true),
                 'A cookie that ends at an attribute is sent as the attribute left it',

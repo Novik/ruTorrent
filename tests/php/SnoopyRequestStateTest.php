@@ -127,11 +127,11 @@ PHP;
 $ok = ['wire' => "HTTP/1.0 200 OK\r\n\r\nok"];
 $redirect = ['wire' => "HTTP/1.0 302 Found\r\nLocation: http://first.test:{PORT}/next\r\n\r\n"];
 $tests = [
-    'URL credentials do not reach a later explicit host' => function () use ($ok) {
+    'URL credentials do not reach a later explicit host' => function () use ($ok): void {
         statePeer([$ok, $ok], function ($client, $port) {
             stateAssert($client->fetch('http://url-user:url-pass@first.test:' . $port . '/start'), 'The URL-authenticated request succeeds');
             stateAssert($client->fetch('http://second.test:' . $port . '/file'), 'The independent request succeeds');
-            return function ($requests) {
+            return function ($requests): void {
                 stateAssert(count($requests) === 2, 'Both explicit requests reach the peer');
                 stateAssert(stateHeader($requests[0], 'Authorization') === ['Basic ' . base64_encode('url-user:url-pass')], 'URL credentials reach their intended request');
                 stateAssert(stateHeader($requests[1], 'Authorization') === [], 'A different host receives no prior URL credentials');
@@ -139,14 +139,14 @@ $tests = [
             };
         });
     },
-    'URL credentials restore caller configured credentials' => function () use ($redirect, $ok) {
+    'URL credentials restore caller configured credentials' => function () use ($redirect, $ok): void {
         statePeer([$redirect, $ok, $ok], function ($client, $port) {
             $client->user = 'configured-user';
             $client->pass = 'configured-pass';
             stateAssert($client->fetch('http://temporary:secret@first.test:' . $port . '/start'), 'The temporary request succeeds');
             stateAssert($client->user === 'configured-user' && $client->pass === 'configured-pass', 'Caller credentials are restored');
             stateAssert($client->fetch('http://second.test:' . $port . '/file'), 'The later configured request succeeds');
-            return function ($requests) {
+            return function ($requests): void {
                 stateAssert(count($requests) === 3, 'The authenticated chain and later request arrive');
                 stateAssert(stateHeader($requests[0], 'Authorization') === ['Basic ' . base64_encode('temporary:secret')], 'URL credentials override only their own request');
                 stateAssert(stateHeader($requests[1], 'Authorization') === ['Basic ' . base64_encode('temporary:secret')], 'The same-origin redirect keeps its chain credentials');
@@ -154,40 +154,40 @@ $tests = [
             };
         });
     },
-    'a username-only URL does not borrow a configured password' => function () use ($ok) {
+    'a username-only URL does not borrow a configured password' => function () use ($ok): void {
         statePeer([$ok], function ($client, $port) {
             $client->user = 'configured-user';
             $client->pass = 'configured-pass';
             stateAssert($client->fetch('http://temporary@first.test:' . $port . '/start'), 'The username-only request succeeds');
             stateAssert($client->pass === 'configured-pass', 'The configured password is retained for its caller');
-            return function ($requests) {
+            return function ($requests): void {
                 stateAssert(stateHeader($requests[0], 'Authorization') === ['Basic ' . base64_encode('temporary:')], 'Absent URL password is empty on the wire');
             };
         });
     },
-    'empty URL userinfo is scoped without erasing caller credentials' => function () use ($ok) {
+    'empty URL userinfo is scoped without erasing caller credentials' => function () use ($ok): void {
         statePeer([$ok], function ($client, $port) {
             $client->user = 'configured-user';
             $client->pass = 'configured-pass';
             stateAssert($client->fetch('http://@first.test:' . $port . '/start'), 'The explicitly anonymous request succeeds');
             stateAssert($client->user === 'configured-user' && $client->pass === 'configured-pass', 'Caller credentials survive empty userinfo');
-            return function ($requests) {
+            return function ($requests): void {
                 stateAssert(stateHeader($requests[0], 'Authorization') === [], 'Empty URL credentials do not inherit caller authentication');
             };
         });
     },
-    'a failed URL-authenticated request restores caller credentials' => function () {
+    'a failed URL-authenticated request restores caller credentials' => function (): void {
         statePeer([['wire' => "HTTP/1.0 200 OK\r\n\r\nlate", 'delay' => 1300000]], function ($client, $port) {
             $client->user = 'configured-user';
             $client->pass = 'configured-pass';
             stateAssert($client->fetch('http://temporary:secret@first.test:' . $port . '/start') === false && $client->status === -100, 'The real delayed peer causes a read timeout');
             stateAssert($client->user === 'configured-user' && $client->pass === 'configured-pass', 'Failure still restores caller credentials');
-            return function ($requests) {
+            return function ($requests): void {
                 stateAssert(count($requests) === 1, 'The timed-out request reached the peer');
             };
         });
     },
-    'exceptions unwind both URL credentials and redirect depth' => function () use ($redirect, $ok) {
+    'exceptions unwind both URL credentials and redirect depth' => function () use ($redirect, $ok): void {
         statePeer([$redirect, $ok], function ($client, $port) {
             $client->user = 'configured-user';
             $client->pass = 'configured-pass';
@@ -203,24 +203,24 @@ $tests = [
             stateAssert($client->user === 'configured-user' && $client->pass === 'configured-pass', 'The exceptional chain restores caller credentials');
             $client->throwOnConnect = null;
             stateAssert($client->fetch('http://first.test:' . $port . '/recovery'), 'The same client remains usable');
-            return function ($requests) {
+            return function ($requests): void {
                 stateAssert(count($requests) === 2, 'Only the first and recovery requests reached the peer');
             };
         });
     },
-    'each explicit request has its own redirect allowance' => function () use ($redirect, $ok) {
+    'each explicit request has its own redirect allowance' => function () use ($redirect, $ok): void {
         statePeer([$redirect, $ok, $redirect, $ok], function ($client, $port) {
             $client->maxredirs = 1;
             for ($attempt = 0; $attempt < 2; ++$attempt) {
                 stateAssert($client->fetch('http://first.test:' . $port . '/start') && (int) $client->status === 200, 'Each chain reaches its final response');
             }
             stateAssert($client->_redirectdepth === 0, 'Each finished chain releases its recursion depth');
-            return function ($requests) {
+            return function ($requests): void {
                 stateAssert(count($requests) === 4, 'Both explicit requests followed one redirect');
             };
         });
     },
-    'a capped chain stays bounded and its last redirect does not leak' => function () use ($redirect, $ok) {
+    'a capped chain stays bounded and its last redirect does not leak' => function () use ($redirect, $ok): void {
         statePeer([$redirect, $redirect, $ok], function ($client, $port) {
             $client->maxredirs = 1;
             stateAssert($client->fetch('http://first.test:' . $port . '/start') && (int) $client->status === 302, 'The second redirect remains capped');
@@ -228,26 +228,26 @@ $tests = [
             stateAssert($client->lastredirectaddr !== '', 'The chain reports its followed redirect');
             stateAssert($client->fetch('http://first.test:' . $port . '/plain'), 'The next plain request succeeds');
             stateAssert($client->lastredirectaddr === '', 'The previous redirect is not reported for this request');
-            return function ($requests) {
+            return function ($requests): void {
                 stateAssert(count($requests) === 3, 'The cap allows two requests, then the independent request');
             };
         });
     },
-    'configured credentials still drop on a foreign redirect' => function () use ($ok) {
+    'configured credentials still drop on a foreign redirect' => function () use ($ok): void {
         $foreign = ['wire' => "HTTP/1.0 302 Found\r\nLocation: http://second.test:{PORT}/file\r\n\r\n"];
         statePeer([$foreign, $ok], function ($client, $port) {
             $client->user = 'configured-user';
             $client->pass = 'configured-pass';
             stateAssert($client->fetch('http://first.test:' . $port . '/start'), 'The foreign redirect completes');
             stateAssert($client->user === '' && $client->pass === '', 'Existing foreign-origin credential removal is retained');
-            return function ($requests) {
+            return function ($requests): void {
                 stateAssert(count($requests) === 2, 'The anonymous foreign hop is followed');
                 stateAssert(stateHeader($requests[0], 'Authorization') === ['Basic ' . base64_encode('configured-user:configured-pass')], 'The source receives configured authentication');
                 stateAssert(stateHeader($requests[1], 'Authorization') === [], 'The foreign authority receives no configured credentials');
             };
         });
     },
-    'URL userinfo keeps its precedence after HostConnect' => function () use ($ok) {
+    'URL userinfo keeps its precedence after HostConnect' => function () use ($ok): void {
         $name = 'request_state_' . bin2hex(random_bytes(6));
         $temporary = sys_get_temp_dir() . '/' . $name;
         $plugin = __DIR__ . '/../../plugins/' . $name;
@@ -270,7 +270,7 @@ $tests = [
                 $client->pass = 'configured-pass';
                 stateAssert($client->fetch('http://url-user:url-pass@first.test:' . $port . '/start'), 'The hook-enabled request succeeds');
                 $seen = $GLOBALS['requestStateHookSaw'];
-                return function ($requests) use ($seen) {
+                return function ($requests) use ($seen): void {
                     stateAssert($seen === [['configured-user', 'configured-pass']], 'HostConnect observes caller configuration before the URL override');
                     stateAssert(stateHeader($requests[0], 'Authorization') === ['Basic ' . base64_encode('url-user:url-pass')], 'Explicit URL credentials retain precedence over a hook default');
                 };
@@ -289,7 +289,7 @@ $tests = [
     // answer for itself. Callers reuse one client for a sequence of fetches
     // and read $status and $results rather than the return value, so a refusal
     // that leaves those alone hands back the last response that worked.
-    'a refused request discards the previous response' => function () use ($ok) {
+    'a refused request discards the previous response' => function () use ($ok): void {
         statePeer([$ok, $ok], function ($client, $port) {
             $client->private_allowlist = [];
             $refusals = [
@@ -320,7 +320,7 @@ $tests = [
                 strpos($client->error, 'invalid-protocol') === 0 && strpos($client->error, 'ftp') !== false,
                 'The refused protocol stays readable in the reason',
             );
-            return function ($requests) {
+            return function ($requests): void {
                 stateAssert(count($requests) === 2, 'Only the two seed requests reach the peer');
             };
         });
@@ -329,7 +329,7 @@ $tests = [
     // client refused before sending it: nothing of it answers for the request,
     // and a caller reusing one client reads $results and $headers rather than
     // the return value.
-    'a failed connection discards the previous response' => function () use ($ok) {
+    'a failed connection discards the previous response' => function () use ($ok): void {
         $closed = stateClosedPort();
         statePeer([$ok], function ($client, $port) use ($closed) {
             stateAssert($client->fetch('http://first.test:' . $port . '/ok'), 'The seed request succeeds');
@@ -355,7 +355,7 @@ $tests = [
                 $client->_redirectaddr === false,
                 'A failed connection discards the earlier redirect',
             );
-            return function ($requests) {
+            return function ($requests): void {
                 stateAssert(count($requests) === 1, 'Only the seed request reaches the peer');
             };
         });
@@ -364,7 +364,7 @@ $tests = [
     // Nothing else may carry one: a chain that stops at its depth cap leaves a
     // redirect target behind, and the next request a caller makes -- to any
     // host, with no cookie handling of its own -- must not inherit it.
-    'an independent request sends no cookie from the previous response' => function () use ($ok) {
+    'an independent request sends no cookie from the previous response' => function () use ($ok): void {
         $capped = ['wire' => "HTTP/1.0 302 Found\r\nSet-Cookie: leaked=yes; path=/\r\n"
             . "Location: http://first.test:{PORT}/next\r\n\r\n"];
         statePeer([$capped, $ok], function ($client, $port) {
@@ -378,7 +378,7 @@ $tests = [
                 'The independent request succeeds',
             );
             stateAssert($client->cookies === [], 'The independent request absorbs no cookie of its own');
-            return function ($requests) {
+            return function ($requests): void {
                 stateAssert(count($requests) === 2, 'Both requests reach the peer');
                 stateAssert(stateHeader($requests[0], 'Cookie') === [], 'The first request carries no cookie');
                 stateAssert(
@@ -390,7 +390,7 @@ $tests = [
     },
     // The cookie a redirect sets reaches the hop that redirect names, which
     // is the one thing $passcookies is for.
-    'a cookie set on a followed redirect reaches the next hop' => function () use ($ok) {
+    'a cookie set on a followed redirect reaches the next hop' => function () use ($ok): void {
         $handover = ['wire' => "HTTP/1.0 302 Found\r\nSet-Cookie: session=abc; path=/\r\n"
             . "Location: http://first.test:{PORT}/next\r\n\r\n"];
         statePeer([$handover, $ok], function ($client, $port) {
@@ -398,7 +398,7 @@ $tests = [
                 $client->fetch('http://first.test:' . $port . '/start') && $client->results === 'ok',
                 'The redirect is followed to its answer',
             );
-            return function ($requests) {
+            return function ($requests): void {
                 stateAssert(count($requests) === 2, 'The chain is two requests long');
                 stateAssert(
                     stateHeader($requests[1], 'Cookie') === ['session=abc'],
@@ -410,7 +410,7 @@ $tests = [
     // A reply whose body the client will not take is not a response. Nothing
     // of it answers for the request it arrived on, and nothing of it is left
     // behind for a caller's own setcookies() to read.
-    'a reply the client refuses leaves nothing of itself' => function () use ($ok) {
+    'a reply the client refuses leaves nothing of itself' => function () use ($ok): void {
         $undecodable = ['wire' => "HTTP/1.0 302 Found\r\nSet-Cookie: stale=yes; path=/\r\n"
             . "Location: http://first.test:{PORT}/next\r\nContent-Encoding: gzip\r\n\r\nnotgzipdata-notgzipdata"];
         statePeer([$ok, $undecodable, $ok], function ($client, $port) {
@@ -431,7 +431,7 @@ $tests = [
                 $client->fetch('http://second.test:' . $port . '/file') && $client->results === 'ok',
                 'The next independent request succeeds',
             );
-            return function ($requests) {
+            return function ($requests): void {
                 stateAssert(count($requests) === 3, 'All three requests reach the peer');
                 stateAssert(
                     stateHeader($requests[2], 'Cookie') === [],

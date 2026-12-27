@@ -129,7 +129,7 @@ $tests = [
     // The peer's request line is the end condition: both transports have to
     // ask for the same resource, whatever the locale, and a target that
     // reaches curl with bytes still in it is one the next locale can change.
-    'both transports name the same resource in every installed locale' => function () use ($targets) {
+    'both transports name the same resource in every installed locale' => function () use ($targets): void {
         $locales = urlBytesLocales();
         urlBytesAssert(count($locales) > 0, 'At least one locale is installed');
         echo '# locales exercised: ', implode(', ', $locales), "\n";

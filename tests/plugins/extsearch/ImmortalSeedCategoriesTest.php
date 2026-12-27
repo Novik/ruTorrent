@@ -159,7 +159,7 @@ function extsearchDeclaredKeys($file, $property)
 
 $suite = new StrictTestSuite();
 
-$suite->test('every ImmortalSeed movie sub-category is reachable', function () {
+$suite->test('every ImmortalSeed movie sub-category is reachable', function (): void {
     $engine = new ImmortalSeedEngine();
     $categories = $engine->categories;
     // One "Non-English" per Movies parent, with the site's own category id.
@@ -183,7 +183,7 @@ $suite->test('every ImmortalSeed movie sub-category is reachable', function () {
     }
 });
 
-$suite->test('no two ImmortalSeed labels search the same categories', function () {
+$suite->test('no two ImmortalSeed labels search the same categories', function (): void {
     $categories = (new ImmortalSeedEngine())->categories;
     foreach ($categories as $label => $query) {
         strictAssertSame(
@@ -194,7 +194,7 @@ $suite->test('no two ImmortalSeed labels search the same categories', function (
     }
 });
 
-$suite->test('the ImmortalSeed map keeps every entry its source declares', function () {
+$suite->test('the ImmortalSeed map keeps every entry its source declares', function (): void {
     // What the browser sends back is a label, and action() reads
     // $categories[$label]; an entry the parser dropped is a label the user can
     // never pick again. The entries the file declares are counted from the
@@ -217,7 +217,7 @@ $suite->test('the ImmortalSeed map keeps every entry its source declares', funct
     );
 });
 
-$suite->test('no search engine hides a category behind a repeated label', function () {
+$suite->test('no search engine hides a category behind a repeated label', function (): void {
     // Source-level, because a duplicate key is resolved when the file is
     // parsed: by the time the array exists the lost entries are unrecoverable.
     $engines = glob(testFindRepoRoot() . '/plugins/extsearch/engines/*.php');

@@ -175,7 +175,7 @@ function retireAction($check)
 }
 
 $tests = [
-    'a session the cache will not discard is named to the caller' => function () {
+    'a session the cache will not discard is named to the caller' => function (): void {
         global $retireBase;
         $manager = retireSeed();
         $directory = FileUtil::getSettingsPath();
@@ -209,7 +209,7 @@ $tests = [
             chmod($directory . '/accounts', 0700);
         }
     },
-    'a save that discards every session reports none' => function () {
+    'a save that discards every session reports none' => function (): void {
         $manager = retireSeed();
         $_REQUEST = ['Alpha_login' => 'new-user'];
         $notRetired = [];
@@ -220,7 +220,7 @@ $tests = [
             'No session is handed to a client afterwards',
         );
     },
-    'privateData::remove answers with what the cache did' => function () {
+    'privateData::remove answers with what the cache did' => function (): void {
         retireSeed();
         $directory = FileUtil::getSettingsPath();
         retireAssert((new privateData('Alpha'))->remove() === true, 'A removal the cache made is true');
@@ -235,8 +235,8 @@ $tests = [
             chmod($directory . '/accounts', 0700);
         }
     },
-    'the action reports a session it could not discard' => function () {
-        retireAction(function ($head, $body, $settings) {
+    'the action reports a session it could not discard' => function (): void {
+        retireAction(function ($head, $body, $settings): void {
             retireAssert(strpos($head, ' 500 ') !== false, 'The action reports HTTP 500');
             retireAssert(
                 preg_match('/^Content-Type: text\/plain; charset=UTF-8\r?$/mi', $head) === 1,

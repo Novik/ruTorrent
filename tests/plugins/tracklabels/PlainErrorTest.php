@@ -106,7 +106,7 @@ function tracklabelsWithServer($check)
 }
 
 $failures = 0;
-tracklabelsWithServer(function ($address, $image) use (&$failures) {
+tracklabelsWithServer(function ($address, $image) use (&$failures): void {
     $cases = [
         'an invalid label is plain text even when it contains markup' => ['label', '../<b>sample</b>'],
         'an invalid tracker is plain text even when it contains markup' => ['tracker', '../<b>sample</b>'],

@@ -120,7 +120,7 @@ function rsPoll($validatorLines, callable $check)
         rsAssert($rss->fetch($history), 'The first poll succeeds');
         $first = ['etag' => $rss->etag, 'lastModified' => $rss->lastModified];
         rsAssert($rss->fetch($history), 'The second poll succeeds');
-        return function ($requests) use ($check, $first) {
+        return function ($requests) use ($check, $first): void {
             $check($requests, $first);
         };
     });
@@ -138,10 +138,10 @@ $tests = [
     // The control: validators of the shape the grammars allow are kept and
     // sent back exactly as the feed wrote them -- case included, which is the
     // only way an entity tag can match the one the server issued.
-    'validators a feed may issue ride the next poll unchanged' => function () {
+    'validators a feed may issue ride the next poll unchanged' => function (): void {
         rsPoll(
             "ETag: \"aB3-Xy\"\r\nLast-Modified: Wed, 21 Oct 2026 07:28:00 GMT\r\n",
-            function ($requests, $first) {
+            function ($requests, $first): void {
                 rsAssert(count($requests) === 2, 'The feed is polled twice');
                 rsWellFormed($requests[1], 'the second poll');
                 rsAssert($first['etag'] === '"aB3-Xy"', 'The entity tag is kept with its case');
@@ -174,8 +174,8 @@ $tests = [
     },
     // A weak tag is an entity tag too, and it is what a feed behind a
     // transforming proxy issues.
-    'a weak entity tag rides the next poll' => function () {
-        rsPoll("ETag: W/\"aB3\"\r\n", function ($requests, $first) {
+    'a weak entity tag rides the next poll' => function (): void {
+        rsPoll("ETag: W/\"aB3\"\r\n", function ($requests, $first): void {
             rsAssert($first['etag'] === 'W/"aB3"', 'The weak tag is kept');
             rsAssert(
                 in_array('If-None-Match: W/"aB3"', rsFieldLines($requests[1]), true),
@@ -186,8 +186,8 @@ $tests = [
     // fgets() ends a header line at an LF, so a bare CR is what an ETag can
     // still carry into the middle of a line. Behind the If-None-Match line
     // the writer puts the Authorization header.
-    'a carriage return in the ETag reaches no poll' => function () {
-        rsPoll("ETag: \"v1\rX-Injected: yes\"\r\n", function ($requests, $first) {
+    'a carriage return in the ETag reaches no poll' => function (): void {
+        rsPoll("ETag: \"v1\rX-Injected: yes\"\r\n", function ($requests, $first): void {
             foreach ($requests as $index => $wire) {
                 rsWellFormed($wire, "poll $index");
                 rsAssert(
@@ -202,10 +202,10 @@ $tests = [
             rsAssert($first['etag'] === null, 'An ETag that is not an entity tag is not kept');
         });
     },
-    'a carriage return in Last-Modified reaches no poll' => function () {
+    'a carriage return in Last-Modified reaches no poll' => function (): void {
         rsPoll(
             "Last-Modified: Wed, 21 Oct 2026 07:28:00 GMT\rX-Injected: yes\r\n",
-            function ($requests, $first) {
+            function ($requests, $first): void {
                 foreach ($requests as $index => $wire) {
                     rsWellFormed($wire, "poll $index");
                     rsAssert(
@@ -220,8 +220,8 @@ $tests = [
     // The quotes are the whole of the delimiting, so a tag must end at one:
     // a validator that merely found an entity tag at the start of the value
     // would keep whatever the feed put behind it, line terminator included.
-    'bytes behind a closing quote reach no poll' => function () {
-        rsPoll("ETag: \"v1\"\rX-Injected: yes\r\n", function ($requests, $first) {
+    'bytes behind a closing quote reach no poll' => function (): void {
+        rsPoll("ETag: \"v1\"\rX-Injected: yes\r\n", function ($requests, $first): void {
             foreach ($requests as $index => $wire) {
                 rsWellFormed($wire, "poll $index");
                 rsAssert(
@@ -234,8 +234,8 @@ $tests = [
     },
     // An unquoted token is the shape a validator that treats the quotes as
     // optional would accept, and it is bounded by nothing a feed must respect.
-    'an ETag with no quotes at all is not kept' => function () {
-        rsPoll("ETag: v1abc\r\n", function ($requests, $first) {
+    'an ETag with no quotes at all is not kept' => function (): void {
+        rsPoll("ETag: v1abc\r\n", function ($requests, $first): void {
             rsAssert($first['etag'] === null, 'An unquoted token is not an entity tag');
             foreach (rsFieldLines($requests[1]) as $line) {
                 rsAssert(
@@ -247,8 +247,8 @@ $tests = [
     },
     // An ETag is a quoted string. An unquoted one is not an entity tag, and
     // what it would carry is bounded by nothing at all.
-    'an unquoted ETag is not kept' => function () {
-        rsPoll("ETag: v1 and anything at all\r\n", function ($requests, $first) {
+    'an unquoted ETag is not kept' => function (): void {
+        rsPoll("ETag: v1 and anything at all\r\n", function ($requests, $first): void {
             rsAssert($first['etag'] === null, 'An unquoted ETag is not an entity tag');
             rsAssert(count($requests) === 2, 'The feed is polled twice');
             foreach (rsFieldLines($requests[1]) as $line) {
@@ -260,8 +260,8 @@ $tests = [
         });
     },
     // A date is not a date because it has date-shaped bytes in it.
-    'a Last-Modified that is not a date is not kept' => function () {
-        rsPoll("Last-Modified: not a date at all\r\n", function ($requests, $first) {
+    'a Last-Modified that is not a date is not kept' => function (): void {
+        rsPoll("Last-Modified: not a date at all\r\n", function ($requests, $first): void {
             rsAssert($first['lastModified'] === null, 'A string that parses as no date is not kept');
             foreach (rsFieldLines($requests[1]) as $line) {
                 rsAssert(
@@ -274,10 +274,10 @@ $tests = [
     // A date goes back out in If-Modified-Since. There is no If-Last-Modified
     // in HTTP, so a server reading the poll never saw the question and
     // answered the whole feed to every poll that asked it.
-    'the date asks the question under the name a server answers' => function () {
+    'the date asks the question under the name a server answers' => function (): void {
         rsPoll(
             "Last-Modified: Wed, 21 Oct 2026 07:28:00 GMT\r\n",
-            function ($requests, $first) {
+            function ($requests, $first): void {
                 $lines = rsFieldLines($requests[1]);
                 rsAssert(
                     in_array('If-Modified-Since: Wed, 21 Oct 2026 07:28:00 GMT', $lines, true),
@@ -295,10 +295,10 @@ $tests = [
     // RFC 9110 5.6.7: a recipient must accept all three formats, and a
     // sender must generate the first of them. These two are what the other
     // two look like.
-    'a date in the obsolete RFC 850 format is sent in the one required' => function () {
+    'a date in the obsolete RFC 850 format is sent in the one required' => function (): void {
         rsPoll(
             "Last-Modified: Sunday, 06-Nov-94 08:49:37 GMT\r\n",
-            function ($requests, $first) {
+            function ($requests, $first): void {
                 rsAssert(
                     $first['lastModified'] === 'Sun, 06 Nov 1994 08:49:37 GMT',
                     'The date is kept as the format the header requires: '
@@ -315,10 +315,10 @@ $tests = [
             },
         );
     },
-    'a date in the asctime format is sent in the one required' => function () {
+    'a date in the asctime format is sent in the one required' => function (): void {
         rsPoll(
             "Last-Modified: Sun Nov  6 08:49:37 1994\r\n",
-            function ($requests, $first) {
+            function ($requests, $first): void {
                 rsAssert(
                     $first['lastModified'] === 'Sun, 06 Nov 1994 08:49:37 GMT',
                     'The date is kept as the format the header requires: '
@@ -338,11 +338,11 @@ $tests = [
     // A recipient must ignore an If-Modified-Since that is not an HTTP-date,
     // so a date-shaped string that is not one buys exactly what the wrong
     // header name bought.
-    'a timestamp that is not an HTTP-date is not kept' => function () {
+    'a timestamp that is not an HTTP-date is not kept' => function (): void {
         foreach (['2026-10-21 07:28:00', '21 Oct 2026 07:28:00 GMT',
             'Wed, 21 Oct 2026 07:28:00 +0000', 'Wed, 21 Oct 2026 07:28:00 GMT junk',
             '1761031680', 'Wed, 32 Oct 2026 07:28:00 GMT'] as $value) {
-            rsPoll("Last-Modified: " . $value . "\r\n", function ($requests, $first) use ($value) {
+            rsPoll("Last-Modified: " . $value . "\r\n", function ($requests, $first) use ($value): void {
                 rsAssert(
                     $first['lastModified'] === null,
                     '"' . $value . '" is not an HTTP-date: ' . var_export($first['lastModified'], true),
@@ -359,10 +359,10 @@ $tests = [
     // The day name is part of the date and names the same day. PHP reads a
     // mismatched one as "the next such weekday", which silently moves the
     // date the poll then asks about.
-    'a date whose day name is not its own day is not kept' => function () {
+    'a date whose day name is not its own day is not kept' => function (): void {
         rsPoll(
             "Last-Modified: Mon, 06 Nov 1994 08:49:37 GMT\r\n",
-            function ($requests, $first) {
+            function ($requests, $first): void {
                 rsAssert(
                     $first['lastModified'] === null,
                     'The 6th of November 1994 was a Sunday: '
@@ -374,8 +374,8 @@ $tests = [
     // obs-text is part of the grammar, so a tag carrying high bytes is kept:
     // the bound is on the bytes an entity tag may not hold, not on byte
     // values.
-    'an entity tag of bytes over 0x7f is kept' => function () {
-        rsPoll("ETag: \"\xc3\xa9tag\"\r\n", function ($requests, $first) {
+    'an entity tag of bytes over 0x7f is kept' => function (): void {
+        rsPoll("ETag: \"\xc3\xa9tag\"\r\n", function ($requests, $first): void {
             rsAssert($first['etag'] === "\"\xc3\xa9tag\"", 'The high bytes are kept');
             rsAssert(
                 in_array("If-None-Match: \"\xc3\xa9tag\"", rsFieldLines($requests[1]), true),

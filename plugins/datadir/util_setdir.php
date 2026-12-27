@@ -144,7 +144,7 @@ function rtSetDataDir($hash, $dest_path, $add_path, $move_files, $fast_resume, $
     $base_path = '';
     $base_file = '';
 
-    $logFastResume = function ($message, $refused) use ($hash) {
+    $logFastResume = function ($message, $refused) use ($hash): void {
         try {
             FileUtil::toLog($refused
                 ? 'datadir: fast resume refused (' . $message . ') ' . $hash

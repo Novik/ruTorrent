@@ -85,7 +85,7 @@ $tests = [
     // The live failure: three events land in the same second when a torrent is
     // replaced, each in its own process, and the last writer used to publish a
     // file without the rows the others had added.
-    'a row another process added while this one was writing survives' => function () {
+    'a row another process added while this one was writing survives' => function (): void {
         $ours = historyLoaded(['a' => historyRecord('a', 100)]);
         historyRecordAddition($ours, historyRecord('b', 101), 500);
 
@@ -103,7 +103,7 @@ $tests = [
         );
     },
 
-    'a row this process deleted does not come back from the fresher copy' => function () {
+    'a row this process deleted does not come back from the fresher copy' => function (): void {
         $ours = historyLoaded([
             'a' => historyRecord('a', 100),
             'b' => historyRecord('b', 101),
@@ -123,7 +123,7 @@ $tests = [
         );
     },
 
-    'a delete never trims a history longer than the default cap' => function () {
+    'a delete never trims a history longer than the default cap' => function (): void {
         $records = [];
         for ($i = 0; $i < 600; $i++) {
             $records['k' . $i] = historyRecord('k' . $i, 1000 + $i);
@@ -139,7 +139,7 @@ $tests = [
         );
     },
 
-    'a recorded event still applies the configured cap' => function () {
+    'a recorded event still applies the configured cap' => function (): void {
         $records = [];
         for ($i = 0; $i < 10; $i++) {
             $records['k' . $i] = historyRecord('k' . $i, 1000 + $i);
@@ -158,7 +158,7 @@ $tests = [
     // nobody asked for. The hash is hex, so the pattern is case-insensitive on
     // the letters and anchored on both ends: only a name that IS a placeholder
     // qualifies, never one that merely looks related.
-    'magnet placeholders are recognised, real downloads are not' => function () {
+    'magnet placeholders are recognised, real downloads are not' => function (): void {
         $placeholders = [
             'an uppercase placeholder' => str_repeat('A', 40) . '.meta',
             'a lowercase placeholder' => str_repeat('b', 40) . '.meta',
@@ -182,7 +182,7 @@ $tests = [
         }
     },
 
-    'the stored format carries nothing but what it always carried' => function () {
+    'the stored format carries nothing but what it always carried' => function (): void {
         $ours = historyLoaded(['a' => historyRecord('a', 100)]);
         historyRecordAddition($ours, historyRecord('b', 101), 500);
 

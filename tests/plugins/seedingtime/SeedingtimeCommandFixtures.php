@@ -45,7 +45,7 @@ trait SeedingtimeCommandFixtures
         // Each map does $this->aliases = array_merge($this->aliases, ...),
         // so the requires run bound to the settings object.
         $maps = $this->aliasMapsFor($iVersion);
-        $loadAliases = function () use ($maps) {
+        $loadAliases = function () use ($maps): void {
             foreach ($maps as $map) {
                 require $map;
             }

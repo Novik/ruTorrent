@@ -132,14 +132,14 @@ $tests = [
     // A Set-Cookie carrying no attribute ends its value at the end of the
     // line, and the line ends with a CRLF. Those two bytes are not part of
     // the value, and a request that sends them ends its own header block.
-    'a cookie from an attributeless Set-Cookie keeps the request intact' => function () use ($ok) {
+    'a cookie from an attributeless Set-Cookie keeps the request intact' => function () use ($ok): void {
         bytesPeer([redirectTo('Set-Cookie: stale=yes'), $ok], function ($client, $port) {
             $client->rawheaders['X-Caller'] = 'present';
             bytesAssert(
                 $client->fetch('http://first.test:' . $port . '/start') && $client->results === 'ok',
                 'The redirect is followed to its answer',
             );
-            return function ($requests) use ($client) {
+            return function ($requests) use ($client): void {
                 bytesAssert(count($requests) === 2, 'The chain is two requests long');
                 $shape = requestShape($requests[1]);
                 bytesAssert(
@@ -168,7 +168,7 @@ $tests = [
     // Two attributeless cookies: the separator the writer puts between crumbs
     // follows the first value, so a value ending a line starts a field line
     // of its own with whatever came next.
-    'two such cookies put no field line of their own on the wire' => function () use ($ok) {
+    'two such cookies put no field line of their own on the wire' => function () use ($ok): void {
         $two = ['wire' => base64_encode("HTTP/1.0 302 Found\r\nSet-Cookie: a=x\r\nSet-Cookie: b=y\r\n"
             . "Location: http://first.test:{PORT}/next\r\n\r\n")];
         bytesPeer([$two, $ok], function ($client, $port) {
@@ -176,7 +176,7 @@ $tests = [
                 $client->fetch('http://first.test:' . $port . '/start') && $client->results === 'ok',
                 'The redirect is followed to its answer',
             );
-            return function ($requests) use ($client) {
+            return function ($requests) use ($client): void {
                 $shape = requestShape($requests[1]);
                 bytesAssert(
                     !$shape['strayCR'] && !$shape['strayLF'] && $shape['blankLines'] === 1,
@@ -198,13 +198,13 @@ $tests = [
     },
     // A bare CR inside the value is a control character the value may not
     // carry either, whatever a given server does with it.
-    'a control character inside the value never reaches the wire' => function () use ($ok) {
+    'a control character inside the value never reaches the wire' => function () use ($ok): void {
         bytesPeer([redirectTo("Set-Cookie: a=x\rX-Injected: 1"), $ok], function ($client, $port) {
             bytesAssert(
                 $client->fetch('http://first.test:' . $port . '/start') && $client->results === 'ok',
                 'The redirect is followed to its answer',
             );
-            return function ($requests) {
+            return function ($requests): void {
                 $shape = requestShape($requests[1]);
                 bytesAssert(
                     !$shape['strayCR'] && !$shape['strayLF'],
@@ -219,13 +219,13 @@ $tests = [
     },
     // The name is written into the same header line as the value, and is
     // whatever precedes the first "=" of the line.
-    'a control character inside the name never reaches the wire' => function () use ($ok) {
+    'a control character inside the name never reaches the wire' => function () use ($ok): void {
         bytesPeer([redirectTo("Set-Cookie: a\rX-Injected: 1=v"), $ok], function ($client, $port) {
             bytesAssert(
                 $client->fetch('http://first.test:' . $port . '/start') && $client->results === 'ok',
                 'The redirect is followed to its answer',
             );
-            return function ($requests) {
+            return function ($requests): void {
                 $shape = requestShape($requests[1]);
                 bytesAssert(
                     !$shape['strayCR'] && !$shape['strayLF'],
@@ -239,13 +239,13 @@ $tests = [
         });
     },
     // A Set-Cookie with no "=" before its first ";" names no cookie.
-    'a Set-Cookie with no name before its first attribute sets nothing' => function () use ($ok) {
+    'a Set-Cookie with no name before its first attribute sets nothing' => function () use ($ok): void {
         bytesPeer([redirectTo('Set-Cookie: a; X-Injected: 1=v'), $ok], function ($client, $port) {
             bytesAssert(
                 $client->fetch('http://first.test:' . $port . '/start') && $client->results === 'ok',
                 'The redirect is followed to its answer',
             );
-            return function ($requests) use ($client) {
+            return function ($requests) use ($client): void {
                 foreach (fieldLines($requests[1]) as $line) {
                     bytesAssert(strpos($line, 'Cookie:') !== 0, 'The request carries no cookie');
                 }
@@ -253,26 +253,26 @@ $tests = [
             };
         });
     },
-    'a NUL inside the value never reaches the wire' => function () use ($ok) {
+    'a NUL inside the value never reaches the wire' => function () use ($ok): void {
         bytesPeer([redirectTo("Set-Cookie: a=x\x00y"), $ok], function ($client, $port) {
             bytesAssert(
                 $client->fetch('http://first.test:' . $port . '/start') && $client->results === 'ok',
                 'The redirect is followed to its answer',
             );
-            return function ($requests) {
+            return function ($requests): void {
                 bytesAssert(!requestShape($requests[1])['nul'], 'No NUL byte reaches the wire');
             };
         });
     },
     // A server that ends its header lines with a bare LF is answered the same
     // way: the terminator is not part of the value.
-    'LF-only line endings leave the value and the request clean' => function () use ($ok) {
+    'LF-only line endings leave the value and the request clean' => function () use ($ok): void {
         bytesPeer([redirectTo('Set-Cookie: a=x', "\n"), $ok], function ($client, $port) {
             bytesAssert(
                 $client->fetch('http://first.test:' . $port . '/start') && $client->results === 'ok',
                 'The redirect is followed to its answer',
             );
-            return function ($requests) use ($client) {
+            return function ($requests) use ($client): void {
                 $shape = requestShape($requests[1]);
                 bytesAssert(
                     !$shape['strayCR'] && !$shape['strayLF'] && $shape['blankLines'] === 1,
@@ -288,7 +288,7 @@ $tests = [
     // The deletion the writer looks for is the value "deleted", which an
     // attributeless Set-Cookie never matched while the terminator was part of
     // the value it compared.
-    'an attributeless deletion deletes the cookie' => function () use ($ok) {
+    'an attributeless deletion deletes the cookie' => function () use ($ok): void {
         $set = ['wire' => base64_encode("HTTP/1.0 302 Found\r\nSet-Cookie: a=x; path=/\r\n"
             . "Location: http://first.test:{PORT}/next\r\n\r\n")];
         $clear = ['wire' => base64_encode("HTTP/1.0 302 Found\r\nSet-Cookie: a=deleted\r\n"
@@ -298,7 +298,7 @@ $tests = [
                 $client->fetch('http://first.test:' . $port . '/start') && $client->results === 'ok',
                 'The two redirects are followed to the answer',
             );
-            return function ($requests) use ($client) {
+            return function ($requests) use ($client): void {
                 bytesAssert(count($requests) === 3, 'The chain is three requests long');
                 foreach (fieldLines($requests[2]) as $line) {
                     bytesAssert(strpos($line, 'Cookie:') !== 0, 'The deleted cookie reaches no later request');
