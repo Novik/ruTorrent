@@ -43,7 +43,7 @@ class HttprpcDaemonStateHeaderTest extends TestCase
 
     public function testTheUnreachableAnswerNamesItselfInAHeader()
     {
-        $result = $this->post('mode=list&cid=0', $this->closedPort());
+        $result = $this->post('mode=list&cid=0');
 
         $this->assertTrue(
             strpos($result['status'], '500') !== false,
@@ -58,7 +58,7 @@ class HttprpcDaemonStateHeaderTest extends TestCase
 
     public function testTheSentenceInTheBodyIsUntouched()
     {
-        $result = $this->post('mode=list&cid=0', $this->closedPort());
+        $result = $this->post('mode=list&cid=0');
 
         // A client that reads only the body is unaffected: it reads what it
         // read before, with no marker to display to a person.
@@ -71,10 +71,7 @@ class HttprpcDaemonStateHeaderTest extends TestCase
 
     public function testARefusedCommandNameSaysNothingAboutTheDaemon()
     {
-        $result = $this->post(
-            'mode=glbl&cmd=execute.capture%3D%2Fbin%2Fid',
-            $this->closedPort(),
-        );
+        $result = $this->post('mode=glbl&cmd=execute.capture%3D%2Fbin%2Fid');
 
         $this->assertTrue(
             strpos($result['status'], '403') !== false,
@@ -92,10 +89,7 @@ class HttprpcDaemonStateHeaderTest extends TestCase
         // same block. Neither establishes that rtorrent is unreachable: the
         // name never left this server, and the fault came back from a daemon
         // that answered.
-        $refused = $this->post(
-            'mode=ttl&cmd=not%20a%20command%20name',
-            $this->closedPort(),
-        );
+        $refused = $this->post('mode=ttl&cmd=not%20a%20command%20name');
         $this->assertEquals(
             'Refused: not an rtorrent command name.',
             $refused['body'],
@@ -177,23 +171,20 @@ class HttprpcDaemonStateHeaderTest extends TestCase
         return $root;
     }
 
-    /** A port nothing is listening on: reserved to learn a free number, then released. */
-    private function closedPort()
-    {
-        $listener = stream_socket_server('tcp://127.0.0.1:0', $errno, $error);
-        if ($listener === false) {
-            throw new Exception('could not reserve a port: ' . $error);
-        }
-        $address = stream_socket_get_name($listener, false);
-        fclose($listener);
-        return (int) substr($address, strrpos($address, ':') + 1);
-    }
-
     /**
-     * Runs plugins/httprpc/action.php over HTTP against $scgiPort and returns
-     * the status line, the headers and the body the client received.
+     * Runs plugins/httprpc/action.php over HTTP against the daemon on
+     * $scgiPort and returns the status line, the headers and the body the
+     * client received.
+     *
+     * With no port there is no daemon: the SCGI address is a socket path in
+     * the fixture tree that nothing creates, so every connection fails at once.
+     * A TCP port reserved and then released cannot promise that. The kernel
+     * can hand the same number to the php -S process that runs this request,
+     * which never accepts while it is busy here, and a connection to a free
+     * port can land on itself; either way the request waits for an answer
+     * that never comes instead of being refused.
      */
-    private function post($body, $scgiPort)
+    private function post($body, $scgiPort = null)
     {
         $root = $this->repoRoot();
         $tree = sys_get_temp_dir() . '/rutorrent-daemon-state-' . uniqid('', true);
@@ -206,10 +197,16 @@ class HttprpcDaemonStateHeaderTest extends TestCase
             throw new Exception('could not create the fixture profile');
         }
 
+        $scgiHost = '127.0.0.1';
+        if ($scgiPort === null) {
+            $scgiHost = 'unix://' . $tree . '/no-rtorrent.sock';
+            $scgiPort = 0;
+        }
+
         $router = $tree . '/router.php';
         file_put_contents($router, "<?php\n"
             . '$_ENV[\'RU_PROFILE_PATH\'] = ' . var_export($profile, true) . ";\n"
-            . '$_ENV[\'RU_SCGI_HOST\'] = "127.0.0.1";' . "\n"
+            . '$_ENV[\'RU_SCGI_HOST\'] = ' . var_export($scgiHost, true) . ";\n"
             . '$_ENV[\'RU_SCGI_PORT\'] = ' . var_export((string) $scgiPort, true) . ";\n"
             . 'require_once(' . var_export($root . '/conf/config.php', true) . ");\n"
             . '$rpcTimeOut = 5;' . "\n"
