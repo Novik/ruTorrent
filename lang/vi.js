@@ -253,6 +253,8 @@ var theUILang =
  rTorrentExternalNotFoundWarning: "Một số tính năng sẽ không hoạt động. rTorrent không thể truy cập chương trình mở rộng",
  webExternalNotFoundError	: "Thành phần bổ sung sẽ không hoạt động. Máy chủ Web không thể truy cập chương trình mở rộng",
  webExternalNotFoundWarning	: "Một số tính năng sẽ không hoạt động. Máy chủ Web không thể truy cập chương trình mở rộng",
+ cliPHPUnusableError		: "The plugin will not work. Its helper scripts need a command-line PHP 7.4 or newer. Set $pathToExternals['php'] in conf/config.php",
+ cliPHPUnusableWarning	: "Some functionality will be unavailable. Its helper scripts need a command-line PHP 7.4 or newer. Set $pathToExternals['php'] in conf/config.php",
  rTorrentBadScriptPath		: "Thành phần bổ sung sẽ không hoạt động. rTorrent không thể đọc/thực thi tập tin",
  rTorrentBadPHPScriptPath	: "Thành phần bổ sung sẽ không hoạt động. rTorrent không thể đọc tập tin",
  dependenceError		: "Thành phần bổ sung sẽ không hoạt động. Cần có sự tồn tại các thành phần mở rộng.",

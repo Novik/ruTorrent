@@ -2,8 +2,10 @@ plugin.description: This plugin provides the ability to run various scripts on t
 plugin.author: Novik
 plugin.version: 5.1
 php.extensions.error: json
-rtorrent.external.error: php,pgrep
-web.external.error: php,pgrep
+rtorrent.external.error: pgrep
+rtorrent.external.warning: php
+web.external.error: pgrep
+web.external.warning: php
 rtorrent.remote: error
 rtorrent.need: 0
 plugin.help: https://github.com/Novik/ruTorrent/wiki/Plugin_task

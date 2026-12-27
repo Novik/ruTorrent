@@ -253,6 +253,8 @@ var theUILang =
  rTorrentExternalNotFoundWarning: "Vissa funktioner kommer att vara otillgängliga. rTorrent-användaren kan inte komma åt externt program",
  webExternalNotFoundError	: "Insticksprogrammet kommer inte att fungera. Webbserveranvändaren kan inte komma åt externt program",
  webExternalNotFoundWarning	: "Vissa funktioner kommer att vara otillgängliga. Webbserveranvändaren kan inte komma åt externt program",
+ cliPHPUnusableError		: "The plugin will not work. Its helper scripts need a command-line PHP 7.4 or newer. Set $pathToExternals['php'] in conf/config.php",
+ cliPHPUnusableWarning	: "Some functionality will be unavailable. Its helper scripts need a command-line PHP 7.4 or newer. Set $pathToExternals['php'] in conf/config.php",
  rTorrentBadScriptPath		: "Insticksprogrammet kommer inte att fungera. rTorrent-användaren måste ha läs-/exekveringsåtkomst till filen",
  rTorrentBadPHPScriptPath	: "Insticksprogrammet kommer inte att fungera. rTorrent-användaren måste ha läsrättigheter till filen",
  dependenceError		: "Insticksprogrammet kommer inte att fungera. Det kräver insticksprogram",

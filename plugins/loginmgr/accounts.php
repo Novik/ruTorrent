@@ -570,7 +570,9 @@ class accountManager
     public function setHandlers()
     {
         if (rTorrentSettings::get()->linkExist) {
-            $req = new rXMLRPCRequest($this->hasAuto()
+            // The automatic logins are renewed by a helper run under the
+            // command-line PHP, so they are not scheduled when it cannot run it.
+            $req = new rXMLRPCRequest(($this->hasAuto() && (CliPHP::problem() === null))
                 ? rTorrentSettings::get()->getAlignedScheduleCommand(
                     "loginmgr",
                     86400,

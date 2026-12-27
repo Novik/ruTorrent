@@ -6,3 +6,4 @@ plugin.dependencies: ratio
 php.extensions.error: json
 rtorrent.version: 0.8.6
 plugin.help: https://github.com/Novik/ruTorrent/wiki/PluginExtRatio
+rtorrent.external.error: php

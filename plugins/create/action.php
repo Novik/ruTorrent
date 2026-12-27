@@ -199,8 +199,10 @@ if (isset($_REQUEST['cmd'])) {
             }
         case "create":
             {
-                $error = "Invalid parameters";
-                if (isset($_REQUEST['path_edit']) && strlen($_REQUEST['path_edit'])) {
+                // The torrent is built by a helper that runs under the
+                // command-line PHP; one that cannot run it is named instead.
+                $error = CliPHP::problem();
+                if (($error === null) && isset($_REQUEST['path_edit']) && strlen($_REQUEST['path_edit'])) {
                     $path_edit = trim($_REQUEST['path_edit']);
                     if (is_dir($path_edit)) {
                         $path_edit = FileUtil::addslash($path_edit);
@@ -288,7 +290,7 @@ if (isset($_REQUEST['cmd'])) {
                         $error = 'Incorrect directory (' . mb_substr($outside ?? $path_edit, mb_strlen($topDirectory) - 1) . ')';
                     }
                 }
-                $ret = [ "no" => -1, "pid" => 0, "status" => 255, "log" => [], "errors" => [$error] ];
+                $ret = [ "no" => -1, "pid" => 0, "status" => 255, "log" => [], "errors" => [$error ?? "Invalid parameters"] ];
                 break;
             }
         case "getfile":

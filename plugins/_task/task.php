@@ -101,10 +101,14 @@ class rTask
                     }
                 }
                 fputs($sh, 'echo $last > "${dir}"/status' . "\n");
-                fputs($sh, Utility::getPHP() . ' ' . escapeshellarg(dirname(__FILE__) . '/notify.php') . ' '
-                    . '$last "${dir}" '
-                    . escapeshellarg(User::getUser()) . ' '
-                    . '> /dev/null 2>> /dev/null &' . "\n");
+                // notify.php announces the end of the task, and is not started
+                // under a command-line PHP that cannot run it.
+                if (CliPHP::problem() === null) {
+                    fputs($sh, Utility::getPHP() . ' ' . escapeshellarg(dirname(__FILE__) . '/notify.php') . ' '
+                        . '$last "${dir}" '
+                        . escapeshellarg(User::getUser()) . ' '
+                        . '> /dev/null 2>> /dev/null &' . "\n");
+                }
                 fclose($sh);
                 @chmod($dir . "/start.sh", 0755);
                 file_put_contents($dir . "/params", serialize($this->params));

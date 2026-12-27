@@ -1,0 +1,31 @@
+#!/bin/sh
+# A stand-in for a command-line PHP, for the tests of the version check.
+#
+# It answers -r and -v as a PHP of version FAKE_PHP_VERSION would (7.0.33 when
+# unset). FAKE_PHP_VERSION=none makes it fail the way a PHP that cannot run
+# does: no version, a message on stderr and a non-zero exit. Each run appends
+# a line to the file FAKE_PHP_CALLS names, when it names one, so a test can
+# count how often it was started.
+
+version="${FAKE_PHP_VERSION:-7.0.33}"
+if [ -n "${FAKE_PHP_CALLS:-}" ]; then
+	echo "$*" >> "$FAKE_PHP_CALLS"
+fi
+if [ "$version" = none ]; then
+	echo "php: cannot execute" >&2
+	exit 126
+fi
+for arg in "$@"; do
+	case "$arg" in
+	-v)
+		echo "PHP $version (cli) (fake)"
+		exit 0
+		;;
+	-r)
+		printf '%s' "$version"
+		exit 0
+		;;
+	esac
+done
+echo "fake php: only -r and -v are answered" >&2
+exit 1

@@ -285,6 +285,10 @@ var theUILang = {
     "Programutvidinga vil ikkje fungere. Webserverbrukaren får ikkje tilgang til tredjepartsprogrammet",
   webExternalNotFoundWarning:
     "Noko funksjonalitet vil vere utilgjengeleg. Webserverbrukaren får ikkje tilgang til tredjepartsprogrammet",
+  cliPHPUnusableError:
+    "The plugin will not work. Its helper scripts need a command-line PHP 7.4 or newer. Set $pathToExternals['php'] in conf/config.php",
+  cliPHPUnusableWarning:
+    "Some functionality will be unavailable. Its helper scripts need a command-line PHP 7.4 or newer. Set $pathToExternals['php'] in conf/config.php",
   rTorrentBadScriptPath:
     "Programutvidinga vil ikkje fungere. rTorrent-brukaren må ha lese- og køyringstilgang til fila",
   rTorrentBadPHPScriptPath:

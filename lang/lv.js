@@ -255,6 +255,8 @@ var theUILang =
  rTorrentExternalNotFoundWarning: "Some functionality will be unavailable. rTorrent user can't access external program",
  webExternalNotFoundError	: "Plugin will not work. Webserver user can't access external program",
  webExternalNotFoundWarning	: "Some functionality will be unavailable. Webserver user can't access external program",
+ cliPHPUnusableError		: "The plugin will not work. Its helper scripts need a command-line PHP 7.4 or newer. Set $pathToExternals['php'] in conf/config.php",
+ cliPHPUnusableWarning	: "Some functionality will be unavailable. Its helper scripts need a command-line PHP 7.4 or newer. Set $pathToExternals['php'] in conf/config.php",
  rTorrentBadScriptPath		: "Plugin will not work. rTorrent user must have read/execute access to the file",
  rTorrentBadPHPScriptPath	: "Plugin will not work. rTorrent user must have read access to the file",
  dependenceError		: "Plugin will not work. It requires plugin(s)",

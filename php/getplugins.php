@@ -170,6 +170,27 @@ function findRemoteEXE($exe, $err, &$remoteRequests)
     $remoteRequests[$exe]["err"][] = $err;
 }
 
+// Why the command-line PHP cannot run plugin helper scripts, as a JavaScript
+// string naming the binary and what it reported, or null. rTorrent starts most
+// helpers, so the PHP on this host stands for them only when rTorrent runs
+// here too. A PHP that is not found at all is reported by the checks for
+// missing programs instead.
+function cliPHPTrouble()
+{
+    if (!User::isLocalMode()) {
+        return(null);
+    }
+    $found = CliPHP::current();
+    if ($found['state'] === CliPHP::OLD) {
+        $detail = $found['path'] . ' is ' . $found['version'];
+    } elseif ($found['state'] === CliPHP::BROKEN) {
+        $detail = $found['path'] . ' did not run';
+    } else {
+        return(null);
+    }
+    return(json_encode($detail, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
+}
+
 function testRemoteRequests($remoteRequests)
 {
     $ret = "";
@@ -400,9 +421,27 @@ if ($handle = opendir('../plugins')) {
                             $phpRequired = true;
                         }
                     }
+                    if (in_array('php', $info['web.external.warning'], true) && (findEXE('php') !== false)) {
+                        $phpRequired = true;
+                    }
                     if ($extError) {
                         $disabled[$file] = $info;
                         continue;
+                    }
+                    // A plugin whose helper scripts need the command-line PHP is
+                    // not started when that PHP cannot run them, and one that only
+                    // loses a feature without it is warned about.
+                    $needsPHP = in_array('php', $info['web.external.error'], true)
+                        || in_array('php', $info['rtorrent.external.error'], true);
+                    $wantsPHP = in_array('php', $info['web.external.warning'], true)
+                        || in_array('php', $info['rtorrent.external.warning'], true);
+                    if (($needsPHP || ($wantsPHP && $do_diagnostic)) && (($trouble = cliPHPTrouble()) !== null)) {
+                        $jResult .= "noty('" . $file . ": '+theUILang." . ($needsPHP ? 'cliPHPUnusableError' : 'cliPHPUnusableWarning')
+                            . "+' ('+" . $trouble . "+').','error');";
+                        if ($needsPHP) {
+                            $disabled[$file] = $info;
+                            continue;
+                        }
                     }
                     if ($theSettings->linkExist) {
                         if ($info['rtorrent.version'] > $theSettings->iVersion) {
