@@ -7,6 +7,7 @@ function sqlite_exists()
 
 function sqlite_open1($filename, $mode, &$error_msg)
 {
+    $dbhandle = false;
     if (PHP_VERSION_ID < 50400) {
         $dbhandle = sqlite_open($filename, $mode, $error_msg);
     } else {

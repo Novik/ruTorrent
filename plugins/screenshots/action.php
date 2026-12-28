@@ -25,8 +25,9 @@ if (isset($_REQUEST['cmd'])) {
                             }
                         }
                         $filename = rXMLRPCRequest::unescapeValue($filename);
+                        // No commands for a file without a path: start() answers that with a failed task.
+                        $commands = [];
                         if ($filename !== '') {
-                            $commands = [];
                             $offs = $st->data['exfrmoffs'];
                             $useWidth = $st->data['exusewidth'];
                             for ($i = 0; $i < $st->data['exfrmcount']; $i++) {

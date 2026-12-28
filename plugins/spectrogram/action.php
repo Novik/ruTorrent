@@ -22,9 +22,10 @@ if (isset($_REQUEST['cmd'])) {
                                 $filename = rXMLRPCRequest::unescapeValue($req->val[1]);
                             }
                         }
+                        // No commands for a file without a path: start() answers that with a failed task.
+                        $commands = [];
                         if ($filename !== '') {
                             $mediafile = basename($filename);
-                            $commands = [];
                             $name = '"${dir}"/frame.png';
                             $commands[] = Utility::getExternal("sox")
                                     . " --no-glob " . escapeshellarg($filename) . " "
