@@ -17,6 +17,8 @@ if (isset($_POST['hash'])) {
         if (!class_exists('ZipArchive')) {
             CachedEcho::send('noty("PHP module \'zip\' is not installed.","error");', "text/html");
         }
+        $filepaths = [];
+        $files = [];
         foreach ($hashes as $hash) {
             $fname = rTorrent::getSourceFile($hash);
             if ($fname) {
@@ -24,7 +26,7 @@ if (isset($_POST['hash'])) {
                 $files[] = new Torrent($fname);
             }
         }
-        if (isset($files)) {
+        if (count($files)) {
             ignore_user_abort(true);
             set_time_limit(0);
 

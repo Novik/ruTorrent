@@ -96,6 +96,7 @@ PHP;
     try {
         stream_set_timeout($pipes[1], 8);
         $address = fgets($pipes[1]);
+        $match = [];
         lmAssert(
             is_string($address) && preg_match('/^127\.0\.0\.1:([0-9]+)\s*$/D', $address, $match) === 1,
             'The peer announces its local port',
@@ -186,8 +187,8 @@ function lostfilmRetry($tokenValue, callable $check)
 $tests = [
     // The control: a token the script could really name is sent as named, so
     // a bound that refused everything would not pass this file.
-    'a clean _ddn_ token rides the credential POST' => function () {
-        nnmLogin("tok=v1", function ($requests) {
+    'a clean _ddn_ token rides the credential POST' => function (): void {
+        nnmLogin("tok=v1", function ($requests): void {
             lmAssert(count($requests) === 2, 'The login is the second request');
             lmWellFormed($requests[1], 'the credential POST');
             lmAssert(
@@ -202,8 +203,8 @@ $tests = [
     },
     // A CRLF inside the value: the value ends the Cookie line, and what
     // follows it becomes a field line the server reads as a header of ours.
-    'a line terminator in the _ddn_ value reaches no request' => function () {
-        nnmLogin("tok=v1\r\nX-Injected: yes", function ($requests) {
+    'a line terminator in the _ddn_ value reaches no request' => function (): void {
+        nnmLogin("tok=v1\r\nX-Injected: yes", function ($requests): void {
             foreach ($requests as $index => $wire) {
                 lmWellFormed($wire, "request $index");
                 lmAssert(
@@ -221,8 +222,8 @@ $tests = [
     // sends it. Everything the writer puts after the Cookie line -- the
     // content headers and the Authorization header -- is then written outside
     // the request, where a conforming server reads it as a second one.
-    'a blank line in the _ddn_ value strands no header outside the request' => function () {
-        nnmLogin("tok=v1\r\n\r\nGET /smuggled HTTP/1.0\r\nHost: 127.0.0.1\r\n", function ($requests) {
+    'a blank line in the _ddn_ value strands no header outside the request' => function (): void {
+        nnmLogin("tok=v1\r\n\r\nGET /smuggled HTTP/1.0\r\nHost: 127.0.0.1\r\n", function ($requests): void {
             foreach ($requests as $index => $wire) {
                 lmWellFormed($wire, "request $index");
                 lmAssert(
@@ -239,8 +240,8 @@ $tests = [
     // A body carries a lone LF as readily as a CRLF, which is the part of
     // this primitive a header capture does not have: fgets() would have
     // ended the header there.
-    'a bare LF in the _ddn_ value reaches no request' => function () {
-        nnmLogin("tok=v1\nX-Injected: yes", function ($requests) {
+    'a bare LF in the _ddn_ value reaches no request' => function (): void {
+        nnmLogin("tok=v1\nX-Injected: yes", function ($requests): void {
             foreach ($requests as $index => $wire) {
                 lmWellFormed($wire, "request $index");
                 lmAssert(
@@ -250,8 +251,8 @@ $tests = [
             }
         });
     },
-    'a bare CR in the _ddn_ value reaches no request' => function () {
-        nnmLogin("tok=v1\rX-Injected: yes", function ($requests) {
+    'a bare CR in the _ddn_ value reaches no request' => function (): void {
+        nnmLogin("tok=v1\rX-Injected: yes", function ($requests): void {
             foreach ($requests as $index => $wire) {
                 lmWellFormed($wire, "request $index");
                 lmAssert(
@@ -261,8 +262,8 @@ $tests = [
             }
         });
     },
-    'a line terminator in the _ddn_ name reaches no request' => function () {
-        nnmLogin("tok\r\nX-Injected: yes=v1", function ($requests) {
+    'a line terminator in the _ddn_ name reaches no request' => function (): void {
+        nnmLogin("tok\r\nX-Injected: yes=v1", function ($requests): void {
             foreach ($requests as $index => $wire) {
                 lmWellFormed($wire, "request $index");
                 lmAssert(
@@ -272,8 +273,8 @@ $tests = [
             }
         });
     },
-    'a clean dlt token rides the retried download' => function () {
-        lostfilmRetry('abc123', function ($requests) {
+    'a clean dlt token rides the retried download' => function (): void {
+        lostfilmRetry('abc123', function ($requests): void {
             lmAssert(count($requests) === 2, 'The download is retried');
             lmWellFormed($requests[1], 'the retried download');
             lmAssert(
@@ -286,8 +287,8 @@ $tests = [
             );
         });
     },
-    'a line terminator in the dlt token reaches no request' => function () {
-        lostfilmRetry("abc\r\nX-Injected: yes", function ($requests) {
+    'a line terminator in the dlt token reaches no request' => function (): void {
+        lostfilmRetry("abc\r\nX-Injected: yes", function ($requests): void {
             foreach ($requests as $index => $wire) {
                 lmWellFormed($wire, "request $index");
                 lmAssert(
@@ -297,8 +298,8 @@ $tests = [
             }
         });
     },
-    'a bare LF in the dlt token reaches no request' => function () {
-        lostfilmRetry("abc\nX-Injected: yes", function ($requests) {
+    'a bare LF in the dlt token reaches no request' => function (): void {
+        lostfilmRetry("abc\nX-Injected: yes", function ($requests): void {
             foreach ($requests as $index => $wire) {
                 lmWellFormed($wire, "request $index");
                 lmAssert(
@@ -308,8 +309,8 @@ $tests = [
             }
         });
     },
-    'a bare CR in the dlt token reaches no request' => function () {
-        lostfilmRetry("abc\rX-Injected: yes", function ($requests) {
+    'a bare CR in the dlt token reaches no request' => function (): void {
+        lostfilmRetry("abc\rX-Injected: yes", function ($requests): void {
             foreach ($requests as $index => $wire) {
                 lmWellFormed($wire, "request $index");
                 lmAssert(
@@ -319,8 +320,8 @@ $tests = [
             }
         });
     },
-    'a blank line in the dlt token strands no header outside the request' => function () {
-        lostfilmRetry("abc\r\n\r\nGET /smuggled HTTP/1.0\r\nHost: 127.0.0.1\r\n", function ($requests) {
+    'a blank line in the dlt token strands no header outside the request' => function (): void {
+        lostfilmRetry("abc\r\n\r\nGET /smuggled HTTP/1.0\r\nHost: 127.0.0.1\r\n", function ($requests): void {
             foreach ($requests as $index => $wire) {
                 lmWellFormed($wire, "request $index");
                 lmAssert(

@@ -37,6 +37,8 @@ $retrieveCountryIPv6 = $retrieveCountry; // GeoIP2 handles both v4 and v6 native
 $retrieveComments = ($retrieveComments && sqlite_exists());
 $ret = [];
 $dns = null;
+$randbase = 0;
+$idx = 0;
 if (!isset($HTTP_RAW_POST_DATA)) {
     $HTTP_RAW_POST_DATA = file_get_contents("php://input");
 }
@@ -44,7 +46,6 @@ if (isset($HTTP_RAW_POST_DATA)) {
     if ($dnsResolver && $retrieveHost) {
         $dns = fsockopen("udp://" . $dnsResolver, 53);
         $randbase = rand(0, 255) * 256;
-        $idx = 0;
     }
     $vars = explode('&', $HTTP_RAW_POST_DATA);
     foreach ($vars as $var) {

@@ -87,6 +87,7 @@ class TorrentFileNames
     public static function resolve($rows, $hash, $source)
     {
         $files = null;
+        $encoding = null;
         $components = [];
         $prefixes = [];
         foreach ($rows as $index => $row) {

@@ -73,7 +73,7 @@ function kinozalTorrent($name, $id)
 
 $suite = new StrictTestSuite();
 
-$suite->test('a guest answer from the details endpoint is a reachability error', function () {
+$suite->test('a guest answer from the details endpoint is a reachability error', function (): void {
     kinozalReset();
     list($raw, $hash, $torrent) = kinozalTorrent('current.mkv', 2148020);
     Snoopy::queue(kinozalDetailsUrl(2148020), 200, kinozalUnauthorizedBody());
@@ -93,7 +93,7 @@ $suite->test('a guest answer from the details endpoint is a reachability error',
     strictAssertSame(0, ruTrackerChecker::$createCalls, 'the replacement path is never entered');
 });
 
-$suite->test('two guest answers in a row stop the rest of the cycle from asking again', function () {
+$suite->test('two guest answers in a row stop the rest of the cycle from asking again', function (): void {
     kinozalReset();
     list($rawA, $hashA, $torrentA) = kinozalTorrent('first.mkv', 2148020);
     list($rawB, $hashB, $torrentB) = kinozalTorrent('second.mkv', 2144802);
@@ -122,7 +122,7 @@ $suite->test('two guest answers in a row stop the rest of the cycle from asking 
     );
 });
 
-$suite->test('a single guest answer is a blink and does not cost the cycle', function () {
+$suite->test('a single guest answer is a blink and does not cost the cycle', function (): void {
     kinozalReset();
     list($rawA, $hashA, $torrentA) = kinozalTorrent('blinked.mkv', 2148020);
     list($rawB, $hashB, $torrentB) = kinozalTorrent('healthy.mkv', 2144802);
@@ -142,7 +142,7 @@ $suite->test('a single guest answer is a blink and does not cost the cycle', fun
     strictAssertSame(2, count(Snoopy::$requests), 'both topics were asked about');
 });
 
-$suite->test('an authenticated answer between two guest ones clears the count', function () {
+$suite->test('an authenticated answer between two guest ones clears the count', function (): void {
     kinozalReset();
     list($rawA, $hashA, $torrentA) = kinozalTorrent('first.mkv', 2148020);
     list($rawB, $hashB, $torrentB) = kinozalTorrent('healthy.mkv', 2144802);
@@ -165,7 +165,7 @@ $suite->test('an authenticated answer between two guest ones clears the count', 
     strictAssertSame(4, count(Snoopy::$requests), 'every topic was asked about on its own merits');
 });
 
-$suite->test('a live session checks every topic on its own merits', function () {
+$suite->test('a live session checks every topic on its own merits', function (): void {
     kinozalReset();
     list($rawA, $hashA, $torrentA) = kinozalTorrent('first.mkv', 2148020);
     list($rawB, $hashB, $torrentB) = kinozalTorrent('second.mkv', 2144802);
@@ -185,7 +185,7 @@ $suite->test('a live session checks every topic on its own merits', function () 
     strictAssertSame(2, count(Snoopy::$requests), 'both topics were asked about');
 });
 
-$suite->test('the login page served with status 200 is a reachability error', function () {
+$suite->test('the login page served with status 200 is a reachability error', function (): void {
     kinozalReset();
     list($raw, $hash, $torrent) = kinozalTorrent('current.mkv', 2148020);
     Snoopy::queue(kinozalDetailsUrl(2148020), 200, kinozalLoginPage());
@@ -200,7 +200,7 @@ $suite->test('the login page served with status 200 is a reachability error', fu
     strictAssertSame(1, count(Snoopy::$requests), 'the chain stops at the details request');
 });
 
-$suite->test('the tracker\'s own "no such torrent" is a deletion', function () {
+$suite->test('the tracker\'s own "no such torrent" is a deletion', function (): void {
     kinozalReset();
     list($raw, $hash, $torrent) = kinozalTorrent('gone.mkv', 2148020);
     Snoopy::queue(kinozalDetailsUrl(2148020), 200, kinozalMissingBody());
@@ -215,7 +215,7 @@ $suite->test('the tracker\'s own "no such torrent" is a deletion', function () {
     strictAssertSame(1, count(Snoopy::$requests), 'a deleted topic needs no download attempt');
 });
 
-$suite->test('a windows-1251 "no such torrent" answer is recognised too', function () {
+$suite->test('a windows-1251 "no such torrent" answer is recognised too', function (): void {
     kinozalReset();
     list($raw, $hash, $torrent) = kinozalTorrent('gone-cp1251.mkv', 2148020);
     Snoopy::queue(kinozalDetailsUrl(2148020), 200, strictCp1251(kinozalMissingBody()));
@@ -229,7 +229,7 @@ $suite->test('a windows-1251 "no such torrent" answer is recognised too', functi
     );
 });
 
-$suite->test('a matching info hash is up to date without a download', function () {
+$suite->test('a matching info hash is up to date without a download', function (): void {
     kinozalReset();
     list($raw, $hash, $torrent) = kinozalTorrent('current.mkv', 2148020);
     Snoopy::queue(kinozalDetailsUrl(2148020), 200, kinozalDetailsBody($hash));
@@ -244,7 +244,7 @@ $suite->test('a matching info hash is up to date without a download', function (
     );
 });
 
-$suite->test('a changed info hash hands valid metainfo to the replacement', function () {
+$suite->test('a changed info hash hands valid metainfo to the replacement', function (): void {
     kinozalReset();
     list($oldRaw, $oldHash, $oldTorrent) = kinozalTorrent('old.mkv', 2148020);
     list($newRaw, $newHash, $newTorrent) = kinozalTorrent('new.mkv', 2148020);
@@ -261,7 +261,7 @@ $suite->test('a changed info hash hands valid metainfo to the replacement', func
     strictAssertSame($oldHash, ruTrackerChecker::$created[0]['old_hash'], 'the replacement targets the old hash');
 });
 
-$suite->test('a download redirected to the login page is a reachability error', function () {
+$suite->test('a download redirected to the login page is a reachability error', function (): void {
     kinozalReset();
     list($oldRaw, $oldHash, $oldTorrent) = kinozalTorrent('old.mkv', 2148020);
     list($newRaw, $newHash, $newTorrent) = kinozalTorrent('new.mkv', 2148020);
@@ -287,7 +287,7 @@ $suite->test('a download redirected to the login page is a reachability error', 
     strictAssertSame(0, ruTrackerChecker::$createCalls, 'createTorrent is never reached');
 });
 
-$suite->test('a login page instead of a torrent is a reachability error', function () {
+$suite->test('a login page instead of a torrent is a reachability error', function (): void {
     kinozalReset();
     list($oldRaw, $oldHash, $oldTorrent) = kinozalTorrent('old.mkv', 2148020);
     list($newRaw, $newHash, $newTorrent) = kinozalTorrent('new.mkv', 2148020);
@@ -309,7 +309,7 @@ $suite->test('a login page instead of a torrent is a reachability error', functi
     );
 });
 
-$suite->test('an unparseable download body is a reachability error', function () {
+$suite->test('an unparseable download body is a reachability error', function (): void {
     kinozalReset();
     list($oldRaw, $oldHash, $oldTorrent) = kinozalTorrent('old.mkv', 2148020);
     list($newRaw, $newHash, $newTorrent) = kinozalTorrent('new.mkv', 2148020);
@@ -327,7 +327,7 @@ $suite->test('an unparseable download body is a reachability error', function ()
     strictAssertSame(0, ruTrackerChecker::$createCalls, 'nothing is handed over');
 });
 
-$suite->test('an empty download body is a reachability error', function () {
+$suite->test('an empty download body is a reachability error', function (): void {
     kinozalReset();
     list($oldRaw, $oldHash, $oldTorrent) = kinozalTorrent('old.mkv', 2148020);
     list($newRaw, $newHash, $newTorrent) = kinozalTorrent('new.mkv', 2148020);
@@ -341,7 +341,7 @@ $suite->test('an empty download body is a reachability error', function () {
     strictAssertSame(0, ruTrackerChecker::$createCalls, 'nothing is handed over');
 });
 
-$suite->test('a transport failure is a reachability error', function () {
+$suite->test('a transport failure is a reachability error', function (): void {
     kinozalReset();
     list($raw, $hash, $torrent) = kinozalTorrent('current.mkv', 2148020);
     // The https path stores curl's exit code (6 = DNS failure) as the status.
@@ -352,7 +352,7 @@ $suite->test('a transport failure is a reachability error', function () {
     strictAssertSame(ruTrackerChecker::STE_CANT_REACH_TRACKER, $result, 'a dead socket is retryable');
 });
 
-$suite->test('a server error on the details endpoint is a reachability error', function () {
+$suite->test('a server error on the details endpoint is a reachability error', function (): void {
     kinozalReset();
     list($raw, $hash, $torrent) = kinozalTorrent('current.mkv', 2148020);
     Snoopy::queue(kinozalDetailsUrl(2148020), 503, '<html>maintenance</html>');
@@ -366,7 +366,7 @@ $suite->test('a server error on the details endpoint is a reachability error', f
     );
 });
 
-$suite->test('every Kinozal mirror in the comment is handled', function () {
+$suite->test('every Kinozal mirror in the comment is handled', function (): void {
     foreach (['kinozal.tv', 'kinozal.me', 'kinozal.guru'] as $host) {
         kinozalReset();
         list($raw, $hash, $torrent) = kinozalTorrent('current.mkv', 2148020);
@@ -379,7 +379,7 @@ $suite->test('every Kinozal mirror in the comment is handled', function () {
     }
 });
 
-$suite->test('a URL this handler does not own triggers no request', function () {
+$suite->test('a URL this handler does not own triggers no request', function (): void {
     kinozalReset();
     list($raw, $hash, $torrent) = kinozalTorrent('current.mkv', 2148020);
 

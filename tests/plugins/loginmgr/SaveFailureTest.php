@@ -155,7 +155,7 @@ function saveAction($blocked, $check)
 }
 
 $tests = [
-    'a refused cache write retains the saved credentials and sessions' => function () {
+    'a refused cache write retains the saved credentials and sessions' => function (): void {
         list($manager, $stored, $sessions) = saveSeed();
         saveBlockWrite();
         $_REQUEST = ['Alpha_login' => 'new-user'];
@@ -168,7 +168,7 @@ $tests = [
         }
         saveAssert($manager->handlerCalls === 0 && $manager->persistedAtForget === [], 'No session or schedule side effect runs');
     },
-    'a refused write restores the live manager and can be retried' => function () {
+    'a refused write restores the live manager and can be retried' => function (): void {
         list($manager) = saveSeed();
         $previous = $manager->accounts;
         saveBlockWrite();
@@ -181,7 +181,7 @@ $tests = [
         saveAssert($manager->accounts['Alpha']['login'] === 'new-user', 'The retried edit is applied');
         saveAssert($manager->handlerCalls === 1, 'Only the successful attempt updates handlers');
     },
-    'a successful save commits before retiring all old sessions' => function () {
+    'a successful save commits before retiring all old sessions' => function (): void {
         list($manager) = saveSeed();
         $_REQUEST = ['Alpha_login' => 'new-user'];
         $saved = $manager->set();
@@ -197,8 +197,8 @@ $tests = [
             saveAssert(!file_exists(FileUtil::getSettingsPath() . '/accounts/' . $name . '.dat'), 'The old session is retired for ' . $name);
         }
     },
-    'the action reports a real cache failure instead of a success assignment' => function () {
-        saveAction(true, function ($head, $body, $directory) {
+    'the action reports a real cache failure instead of a success assignment' => function (): void {
+        saveAction(true, function ($head, $body, $directory): void {
             saveAssert(strpos($head, ' 500 ') !== false, 'The action reports HTTP 500');
             saveAssert(preg_match('/^Content-Type: text\/plain; charset=UTF-8\r?$/mi', $head) === 1, 'The failure is plain text');
             saveAssert($body === 'Account settings could not be saved.', 'The failure is not a settings-success assignment');
@@ -207,8 +207,8 @@ $tests = [
             saveAssert(is_file($directory . '/accounts/Alpha.dat'), 'The action keeps the previous session');
         });
     },
-    'the action still returns saved settings after a successful write' => function () {
-        saveAction(false, function ($head, $body, $directory) {
+    'the action still returns saved settings after a successful write' => function (): void {
+        saveAction(false, function ($head, $body, $directory): void {
             saveAssert(strpos($head, ' 200 ') !== false, 'Successful settings still return HTTP 200');
             $prefix = 'theWebUI.theAccounts = ';
             saveAssert(strpos($body, $prefix) === 0 && substr($body, -2) === ";\n", 'The success assignment keeps its shape');

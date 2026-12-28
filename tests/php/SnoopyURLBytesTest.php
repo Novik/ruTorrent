@@ -80,6 +80,7 @@ PHP;
             'The peer reports the request it read',
         );
         $line = strtok(base64_decode($request['request']), "\r\n");
+        $match = [];
         urlBytesAssert(
             is_string($line) && preg_match('|^[A-Z]+ (\S*) HTTP/|', $line, $match) === 1,
             'The peer read a request line: ' . var_export($line, true),
@@ -129,7 +130,7 @@ $tests = [
     // The peer's request line is the end condition: both transports have to
     // ask for the same resource, whatever the locale, and a target that
     // reaches curl with bytes still in it is one the next locale can change.
-    'both transports name the same resource in every installed locale' => function () use ($targets) {
+    'both transports name the same resource in every installed locale' => function () use ($targets): void {
         $locales = urlBytesLocales();
         urlBytesAssert(count($locales) > 0, 'At least one locale is installed');
         echo '# locales exercised: ', implode(', ', $locales), "\n";

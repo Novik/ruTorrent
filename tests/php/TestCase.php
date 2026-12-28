@@ -73,7 +73,7 @@ foreach (['function_exists', 'getenv', 'basename', 'ini_get', 'register_shutdown
 if (getenv('RUTORRENT_PHP_TEST_RUNNER') === '1'
     && basename((string) ini_get('auto_append_file')) === 'TestCaseRunner.php') {
     // pcntl_fork() children inherit this hook; only the runner's process reports.
-    register_shutdown_function(function ($owner) {
+    register_shutdown_function(function ($owner): void {
         if (defined('RUTORRENT_TESTCASE_RUNNER_FINISHED') || getmypid() !== $owner) {
             return;
         }
@@ -96,7 +96,7 @@ if (getenv('RUTORRENT_PHP_TEST_RUNNER') === '1'
                 } catch (Throwable $error) {
                     exit(1);
                 }
-                register_shutdown_function(function () {
+                register_shutdown_function(function (): void {
                     exit(1);
                 });
                 return;

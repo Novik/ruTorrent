@@ -337,7 +337,7 @@ PHP,
 }
 
 $tests = [
-    'explicit HTTPS POST forwards -X POST to curl' => function () {
+    'explicit HTTPS POST forwards -X POST to curl' => function (): void {
         $client = new Snoopy();
         snoopyAssertTrue(
             $client->fetch('https://example.test/resource', 'POST', 'application/x-www-form-urlencoded', ''),
@@ -352,7 +352,7 @@ $tests = [
             'Empty-body explicit POST request was not preserved',
         );
     },
-    'legacy positional HTTPS request never adds -X' => function () {
+    'legacy positional HTTPS request never adds -X' => function (): void {
         $client = new Snoopy();
         snoopyAssertTrue(
             $client->_httpsrequest('https://example.test/legacy', 'application/x-www-form-urlencoded', 'payload'),
@@ -370,7 +370,7 @@ $tests = [
         );
         snoopyAssertTrue(in_array('payload', $args, true), 'Legacy positional request body remains supported');
     },
-    'explicit HTTPS GET with body keeps -X GET' => function () {
+    'explicit HTTPS GET with body keeps -X GET' => function (): void {
         $client = new Snoopy();
         snoopyAssertTrue(
             $client->fetch('https://example.test/get-with-body', 'GET', 'text/plain', 'payload'),
@@ -383,14 +383,14 @@ $tests = [
             'Explicit HTTPS GET method must not be changed to POST by curl -d',
         );
     },
-    'private targets stay reachable while the guard is off' => function () {
+    'private targets stay reachable while the guard is off' => function (): void {
         $client = new Snoopy();
         snoopyAssertTrue(
             $client->fetch('https://127.0.0.1/feed'),
             'Default configuration must not block loopback targets',
         );
     },
-    'the guard blocks a literal private address' => function () {
+    'the guard blocks a literal private address' => function (): void {
         $client = new Snoopy();
         $client->block_private = true;
         snoopyAssertSame(false, $client->fetch('https://127.0.0.1/feed'), 'Loopback target was fetched anyway');
@@ -399,28 +399,28 @@ $tests = [
             'Blocked fetch must name the offending address, got: ' . $client->error,
         );
     },
-    'the guard blocks the IPv6 loopback literal' => function () {
+    'the guard blocks the IPv6 loopback literal' => function (): void {
         $client = new Snoopy();
         $client->block_private = true;
         snoopyAssertSame(false, $client->fetch('https://[::1]/feed'), 'IPv6 loopback target was fetched anyway');
     },
-    'the guard leaves public literals alone' => function () {
+    'the guard leaves public literals alone' => function (): void {
         $client = new Snoopy();
         $client->block_private = true;
         snoopyAssertTrue($client->fetch('https://93.184.216.34/feed'), 'Public literal was blocked: ' . $client->error);
     },
-    'the allowlist exempts a host from the guard' => function () {
+    'the allowlist exempts a host from the guard' => function (): void {
         $client = new Snoopy();
         $client->block_private = true;
         $client->private_allowlist = ['127.0.0.1'];
         snoopyAssertTrue($client->fetch('https://127.0.0.1/feed'), 'Allowlisted host was blocked: ' . $client->error);
     },
-    'the guard blocks a hostname that resolves to loopback' => function () {
+    'the guard blocks a hostname that resolves to loopback' => function (): void {
         $client = new Snoopy();
         $client->block_private = true;
         snoopyAssertSame(false, $client->fetch('https://localhost/feed'), 'localhost was fetched anyway');
     },
-    'a host that cannot be resolved is blocked, and says so' => function () {
+    'a host that cannot be resolved is blocked, and says so' => function (): void {
         $client = new Snoopy();
         $client->block_private = true;
         snoopyAssertSame(
@@ -433,7 +433,7 @@ $tests = [
             'Unresolvable host must be reported as such, got: ' . $client->error,
         );
     },
-    'the validated address is pinned for the HTTPS request' => function () {
+    'the validated address is pinned for the HTTPS request' => function (): void {
         $client = new SnoopyResolvesToPublic();
         $client->block_private = true;
         snoopyAssertTrue($client->fetch('https://tracker.test/feed'), 'Public host was blocked: ' . $client->error);
@@ -446,13 +446,13 @@ $tests = [
             'Pinned address must be the one the guard validated',
         );
     },
-    'the guard covers ranges filter_var calls public' => function () {
+    'the guard covers ranges filter_var calls public' => function (): void {
         $client = new Snoopy();
         $client->block_private = true;
         snoopyAssertSame(false, $client->fetch('https://100.64.0.1/feed'), 'Carrier-grade NAT target was fetched anyway');
         snoopyAssertSame(false, $client->fetch('https://192.0.0.1/feed'), 'IETF protocol assignment target was fetched anyway');
     },
-    'the guard is configured from conf/config.php' => function () {
+    'the guard is configured from conf/config.php' => function (): void {
         $GLOBALS['httpBlockPrivateNetworks'] = true;
         $GLOBALS['httpPrivateNetworkAllowlist'] = ['127.0.0.1'];
         $client = new Snoopy();
@@ -461,7 +461,7 @@ $tests = [
         snoopyAssertSame(false, $client->fetch('https://10.0.0.1/feed'), 'Configured guard did not block a private target');
         snoopyAssertTrue($client->fetch('https://127.0.0.1/feed'), 'Configured allowlist was not picked up: ' . $client->error);
     },
-    'a redirect into a private address is blocked too' => function () {
+    'a redirect into a private address is blocked too' => function (): void {
         snoopyRespondWith('HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1/secret\r\n');
         $client = new SnoopyResolvesToPublic();
         $client->block_private = true;
@@ -475,7 +475,7 @@ $tests = [
             'Blocked redirect must name the offending address, got: ' . $client->error,
         );
     },
-    'a redirect into a private address is blocked without a space after the colon' => function () {
+    'a redirect into a private address is blocked without a space after the colon' => function (): void {
         snoopyRespondWith('HTTP/1.1 302 Found\r\nLocation:\thttp://127.0.0.1/secret\r\n');
         $client = new SnoopyResolvesToPublic();
         $client->block_private = true;
@@ -494,7 +494,7 @@ $tests = [
     // answers exactly that to a guest download, and resolving it against the
     // requested host produced https://dl.kinozal.guru:443//kinozal.guru/... --
     // an address that redirects again, until maxredirs runs out.
-    'protocol-relative redirect inherits the scheme and takes the new host' => function () use ($seenPath) {
+    'protocol-relative redirect inherits the scheme and takes the new host' => function () use ($seenPath): void {
         @unlink($seenPath);
         putenv('SNOOPY_TEST_REDIRECT=//kinozal.guru/login.php?to=%2Fdownload.php%3Fid%3D1');
         try {
@@ -520,7 +520,7 @@ $tests = [
     // connection: the response is written from the far end, whose write side
     // is then shut down so Snoopy sees EOF while its own request still has
     // somewhere to go.
-    'protocol-relative redirect inherits the scheme over plain HTTP' => function () {
+    'protocol-relative redirect inherits the scheme over plain HTTP' => function (): void {
         $pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
         snoopyAssertTrue(is_array($pair), 'Unable to create the socket pair standing in for the connection');
         list($near, $far) = $pair;
@@ -550,7 +550,7 @@ $tests = [
     // from the url, the cookie jar fetchComplex loaded for that host, an
     // Authorization header a caller set -- so a redirect elsewhere must not
     // carry any of it.
-    'a cross-host redirect drops the credentials' => function () use ($seenPath) {
+    'a cross-host redirect drops the credentials' => function () use ($seenPath): void {
         @unlink($seenPath);
         putenv('SNOOPY_TEST_REDIRECT=https://collector.test/landing');
         try {
@@ -582,7 +582,7 @@ $tests = [
             @unlink($seenPath);
         }
     },
-    'a redirect within the same host keeps the credentials' => function () use ($seenPath) {
+    'a redirect within the same host keeps the credentials' => function () use ($seenPath): void {
         @unlink($seenPath);
         putenv('SNOOPY_TEST_REDIRECT=https://tracker.test/elsewhere');
         try {
@@ -610,7 +610,7 @@ $tests = [
     // What the credentials were collected for is an origin -- scheme, host and
     // port together -- not a name. Each pair below is (requested, redirect,
     // whether that leaves the origin).
-    'the origin rule reads the scheme, the host and the port' => function () {
+    'the origin rule reads the scheme, the host and the port' => function (): void {
         $probe = new SnoopyOriginProbe();
         $pairs = [
             // The same origin, however it is spelled.
@@ -645,7 +645,7 @@ $tests = [
     },
     // And on the wire, over the socket path, so the drop is read off the bytes
     // rather than off the predicate.
-    'a redirect to another port on the same host drops the credentials' => function () {
+    'a redirect to another port on the same host drops the credentials' => function (): void {
         $client = new SnoopyOverSocketPair([
             "HTTP/1.1 302 Found\r\nLocation: http://tracker.test:8080/landing\r\n\r\n",
             "HTTP/1.1 200 OK\r\n\r\n",
@@ -669,7 +669,7 @@ $tests = [
             'The cookie jar reached the other port',
         );
     },
-    'a redirect staying on one port keeps the credentials' => function () {
+    'a redirect staying on one port keeps the credentials' => function (): void {
         $client = new SnoopyOverSocketPair([
             "HTTP/1.1 302 Found\r\nLocation: http://tracker.test:8080/landing\r\n\r\n",
             "HTTP/1.1 200 OK\r\n\r\n",
@@ -692,7 +692,7 @@ $tests = [
     // Same host, but the redirect moves off tls. The second leg leaves the
     // curl path for the socket path, which the socket pair stands in for, so
     // nothing here opens a connection.
-    'a redirect down to plain http drops the credentials' => function () use ($seenPath) {
+    'a redirect down to plain http drops the credentials' => function () use ($seenPath): void {
         @unlink($seenPath);
         putenv('SNOOPY_TEST_REDIRECT=http://tracker.test/feed');
         try {
@@ -720,7 +720,7 @@ $tests = [
     // replaced by a socket pair per request: the far end already holds the
     // response with its write side shut, and what Snoopy wrote is read back
     // from it afterwards.
-    'a cross-host redirect drops the credentials over plain http' => function () {
+    'a cross-host redirect drops the credentials over plain http' => function (): void {
         $client = new SnoopyOverSocketPair([
             "HTTP/1.1 302 Found\r\nLocation: http://collector.test/landing\r\n\r\n",
             "HTTP/1.1 200 OK\r\n\r\n",
@@ -752,7 +752,7 @@ $tests = [
     // HTTPS fetch with no way to stop it, which made every feed, torrent
     // download and tracker login readable and changeable by anything on the
     // path.
-    'HTTPS fetches check the certificate by default' => function () {
+    'HTTPS fetches check the certificate by default' => function (): void {
         $client = new Snoopy();
         snoopyAssertTrue($client->fetch('https://tracker.test/feed'), 'HTTPS request did not complete');
         snoopyAssertSame(
@@ -761,7 +761,7 @@ $tests = [
             'Certificate checking was turned off without being asked',
         );
     },
-    'turning the check off puts -k back' => function () {
+    'turning the check off puts -k back' => function (): void {
         $client = new Snoopy();
         $client->verify_certificates = false;
         snoopyAssertTrue($client->fetch('https://tracker.test/feed'), 'HTTPS request did not complete');
@@ -770,7 +770,7 @@ $tests = [
             'An install that opts out must still reach a self-signed host',
         );
     },
-    'the certificate check is configured from conf/config.php' => function () {
+    'the certificate check is configured from conf/config.php' => function (): void {
         $GLOBALS['httpVerifyCertificates'] = false;
         $client = new Snoopy();
         unset($GLOBALS['httpVerifyCertificates']);
@@ -781,7 +781,7 @@ $tests = [
             'Configured opt-out did not reach curl',
         );
     },
-    'the proxy leg is checked on the same terms' => function () {
+    'the proxy leg is checked on the same terms' => function (): void {
         $client = new Snoopy();
         $client->proxy_host = '127.0.0.1';
         $client->proxy_port = 3128;
@@ -809,7 +809,7 @@ $tests = [
     },
     // curl exits 60 when it cannot verify the peer. "error 60" on its own tells
     // an admin with a self-signed indexer nothing about what to do.
-    'a certificate failure says what it was and how to opt out' => function () {
+    'a certificate failure says what it was and how to opt out' => function (): void {
         putenv('SNOOPY_TEST_EXIT=60');
         try {
             $client = new Snoopy();
@@ -830,7 +830,7 @@ $tests = [
             putenv('SNOOPY_TEST_EXIT');
         }
     },
-    'an ordinary curl failure is reported as before' => function () {
+    'an ordinary curl failure is reported as before' => function (): void {
         putenv('SNOOPY_TEST_EXIT=7');
         try {
             $client = new Snoopy();
@@ -849,7 +849,7 @@ $tests = [
     // and so does a protocol or cipher mismatch. Naming the certificate there
     // sends an operator to install a certificate authority for a server that
     // presented no certificate at all.
-    'a handshake failure is not reported as a certificate failure' => function () {
+    'a handshake failure is not reported as a certificate failure' => function (): void {
         putenv('SNOOPY_TEST_EXIT=35');
         try {
             $client = new Snoopy();
@@ -866,7 +866,7 @@ $tests = [
     // The advice is to turn verification off. An install that has already
     // turned it off is told to do the thing it did, about a check that did
     // not run -- curl was given -k.
-    'an install that already opted out is not told to opt out' => function () {
+    'an install that already opted out is not told to opt out' => function (): void {
         foreach ([35, 51, 60, 77] as $exit) {
             putenv('SNOOPY_TEST_EXIT=' . $exit);
             try {
@@ -886,7 +886,7 @@ $tests = [
     // that failed, and the exit code does not say which. The message names
     // the host it was fetching from; with a proxy in the way that host may
     // have presented no certificate at all.
-    'a proxied certificate failure does not blame the origin alone' => function () {
+    'a proxied certificate failure does not blame the origin alone' => function (): void {
         putenv('SNOOPY_TEST_EXIT=60');
         try {
             $client = new Snoopy();
@@ -911,7 +911,7 @@ $tests = [
     // child has 32 MiB, which is where memory_limit used to end the request
     // with a fatal error. The bound refuses the body instead, as a failed
     // fetch with a status below 100 and the reason in ->error.
-    'a gzip body inflating past maxlength is refused before it fills memory' => function () {
+    'a gzip body inflating past maxlength is refused before it fills memory' => function (): void {
         $server = new SnoopyGzipServer(['zeros' => snoopyGzipZeros(64 * 1048576)]);
         try {
             $seen = $server->fetchInChild('/zeros', '32M');
@@ -923,7 +923,7 @@ $tests = [
         snoopyAssertSame('invalid-or-oversized-gzip', $seen['error'], 'The refusal must say why');
         snoopyAssertSame(0, $seen['length'], 'A refused body must not be handed out in part');
     },
-    'a small gzip body still decodes whole over plain http' => function () {
+    'a small gzip body still decodes whole over plain http' => function (): void {
         $body = str_repeat("The quick brown fox jumps over the lazy dog.\n", 100);
         $server = new SnoopyGzipServer(['small' => gzencode($body, 9)]);
         try {
@@ -938,7 +938,7 @@ $tests = [
     },
     // The bound is $maxlength itself, on the inflated size: that many bytes
     // are a body, one more is not. Over the socket pair, in this process.
-    'the bound is maxlength exactly: that many bytes decode, one more is refused' => function () {
+    'the bound is maxlength exactly: that many bytes decode, one more is refused' => function (): void {
         $exact = str_repeat('a', 100000);
         $client = new SnoopyOverSocketPair([
             snoopyGzipResponse(gzencode($exact, 9)),
@@ -962,7 +962,7 @@ $tests = [
     // the external-gzip fallback handed back exec()'s output array. It is
     // refused on the same terms as an oversized one: gzinflate's return value
     // does not say which, and both become one classified reason on purpose.
-    'a body that is not gzip at all is refused rather than returned as false' => function () {
+    'a body that is not gzip at all is refused rather than returned as false' => function (): void {
         $client = new SnoopyOverSocketPair([snoopyGzipResponse('this is not a gzip member')]);
         try {
             snoopyAssertSame(false, $client->fetch('http://tracker.test/plain'), 'An unreadable body was reported as fetched');
@@ -976,7 +976,7 @@ $tests = [
     // The read stops at $maxlength and a dropped connection stops it anywhere,
     // so a body can arrive without its 8-byte trailer. gzinflate never looked
     // at the trailer, and a bound must not start to: the document is whole.
-    'a gzip body cut after its deflate stream still decodes, as before' => function () {
+    'a gzip body cut after its deflate stream still decodes, as before' => function (): void {
         $body = str_repeat("hello world\n", 700);
         $client = new SnoopyOverSocketPair([snoopyGzipResponse(substr(gzencode($body, 9), 0, -8))]);
         try {
@@ -991,7 +991,7 @@ $tests = [
     // If-None-Match and reads a 304 as "unchanged". Such an answer is an empty
     // body under its own status, never a refusal; the base left results ===
     // false there. An empty gzip member is the same answer, spelled out.
-    'a bodyless answer with a gzip header keeps its status and an empty body' => function () {
+    'a bodyless answer with a gzip header keeps its status and an empty body' => function (): void {
         $answers = [
             '304' => "HTTP/1.1 304 Not Modified\r\nETag: \"x\"\r\nContent-Encoding: gzip\r\n\r\n",
             '204' => "HTTP/1.1 204 No Content\r\nContent-Encoding: gzip\r\n\r\n",
@@ -1012,7 +1012,7 @@ $tests = [
     },
     // The curl path decodes the same way, off the file curl wrote. The fake
     // curl copies $SNOOPY_TEST_BODY into it.
-    'the curl path refuses an oversized gzip body too' => function () use ($bodyPath) {
+    'the curl path refuses an oversized gzip body too' => function () use ($bodyPath): void {
         file_put_contents($bodyPath, snoopyGzipZeros(1048576));
         putenv('SNOOPY_TEST_BODY=' . $bodyPath);
         snoopyRespondWith('HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\n');
@@ -1028,7 +1028,7 @@ $tests = [
             putenv('SNOOPY_TEST_RESPONSE');
         }
     },
-    'the curl path decodes a small gzip body as before' => function () use ($bodyPath) {
+    'the curl path decodes a small gzip body as before' => function () use ($bodyPath): void {
         $body = str_repeat("The quick brown fox jumps over the lazy dog.\n", 100);
         file_put_contents($bodyPath, gzencode($body, 9));
         putenv('SNOOPY_TEST_BODY=' . $bodyPath);
@@ -1045,7 +1045,7 @@ $tests = [
     },
     // Real curl writes no body file for a bodyless answer, so here the path
     // sees false where the socket path sees ''. The same rule applies.
-    'the curl path keeps the status of a bodyless 304 with a gzip header' => function () {
+    'the curl path keeps the status of a bodyless 304 with a gzip header' => function (): void {
         putenv('SNOOPY_TEST_NO_BODY=1');
         snoopyRespondWith('HTTP/1.1 304 Not Modified\r\nETag: "x"\r\nContent-Encoding: gzip\r\n');
         try {
@@ -1060,12 +1060,12 @@ $tests = [
     },
     // $httpMaxResponseLength is the operator's handle on the bound. A
     // conf/config.php that predates it keeps what the class ships with.
-    'the bound is 4 MiB when conf/config.php says nothing' => function () {
+    'the bound is 4 MiB when conf/config.php says nothing' => function (): void {
         unset($GLOBALS['httpMaxResponseLength']);
         $client = new Snoopy();
         snoopyAssertSame(4194304, $client->maxlength, 'The shipped bound must survive an absent setting');
     },
-    'the bound is configured from conf/config.php' => function () {
+    'the bound is configured from conf/config.php' => function (): void {
         $GLOBALS['httpMaxResponseLength'] = 100000;
         $client = new Snoopy();
         unset($GLOBALS['httpMaxResponseLength']);
@@ -1073,7 +1073,7 @@ $tests = [
     },
     // Anything that is not a positive byte count would refuse every fetch, and
     // an operator who wrote one did not mean that, so the shipped bound stands.
-    'a bound that is not a positive byte count is ignored' => function () {
+    'a bound that is not a positive byte count is ignored' => function (): void {
         foreach ([0, -1, 'four megabytes'] as $value) {
             $GLOBALS['httpMaxResponseLength'] = $value;
             $client = new Snoopy();
@@ -1088,7 +1088,7 @@ $tests = [
     // Raising the bound is the point of the setting: a body the shipped 4 MiB
     // refuses comes back whole once an operator asks for more. Zeros keep the
     // wire small, so what is measured here is the inflated size.
-    'a raised bound accepts a body the shipped one refuses' => function () {
+    'a raised bound accepts a body the shipped one refuses' => function (): void {
         $size = 5 * 1048576;
         $encoded = snoopyGzipZeros($size);
         $refusing = new SnoopyOverSocketPair([snoopyGzipResponse($encoded)]);
@@ -1112,7 +1112,7 @@ $tests = [
     // are a document, one more is not, and the one more is refused rather than
     // quietly dropped -- a caller handed a truncated body under a 200 cannot
     // tell it from a complete one.
-    'a lowered bound is the same boundary for gzip and for plaintext' => function () {
+    'a lowered bound is the same boundary for gzip and for plaintext' => function (): void {
         $limit = 50000;
         $exact = str_repeat('a', $limit);
         $over = $exact . 'a';
@@ -1137,7 +1137,7 @@ $tests = [
             $client->closeSockets();
         }
     },
-    'a lowered bound is the same boundary on the curl path' => function () use ($bodyPath) {
+    'a lowered bound is the same boundary on the curl path' => function () use ($bodyPath): void {
         $limit = 50000;
         $exact = str_repeat('a', $limit);
         putenv('SNOOPY_TEST_BODY=' . $bodyPath);
@@ -1168,7 +1168,7 @@ $tests = [
     // a memory_limit fatal error before anything can refuse it. One byte past
     // the bound is all that is read, so the refusal fits in the memory the
     // bound implies: a child holding 32 MiB refuses a 64 MiB answer.
-    'the curl path refuses a huge answer without reading it into memory' => function () use ($curlPath) {
+    'the curl path refuses a huge answer without reading it into memory' => function () use ($curlPath): void {
         $huge = tempnam(sys_get_temp_dir(), 'snoopy-huge-');
         $child = tempnam(sys_get_temp_dir(), 'snoopy-child-');
         $handle = fopen($huge, 'w');
@@ -1226,7 +1226,7 @@ PHP,
     },
     // The bound covers the bytes on the wire too, so a body already longer
     // than it is refused without being inflated at all.
-    'a gzip body already past the bound on the wire is refused before inflating' => function () {
+    'a gzip body already past the bound on the wire is refused before inflating' => function (): void {
         $GLOBALS['httpMaxResponseLength'] = 50000;
         $client = new SnoopyOverSocketPair([snoopyGzipResponse(gzencode(str_repeat('a', 80000), 0))]);
         unset($GLOBALS['httpMaxResponseLength']);

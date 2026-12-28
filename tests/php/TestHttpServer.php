@@ -152,7 +152,7 @@ class TestHttpServer
     {
         if (!self::$hooked) {
             self::$hooked = true;
-            register_shutdown_function(function () {
+            register_shutdown_function(function (): void {
                 // A forked child inherits this hook and its parent's servers;
                 // each process closes only the ones it started.
                 foreach (self::$open as $server) {

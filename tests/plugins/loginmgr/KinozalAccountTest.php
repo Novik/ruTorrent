@@ -118,7 +118,7 @@ function kinozalUnauthorizedAnswer()
 
 $suite = new StrictTestSuite();
 
-$suite->test('today\'s login form is recognised as a dead session', function () {
+$suite->test('today\'s login form is recognised as a dead session', function (): void {
     strictAssertSame(
         false,
         kinozalIsOK(kinozalLoginPage()),
@@ -126,7 +126,7 @@ $suite->test('today\'s login form is recognised as a dead session', function () 
     );
 });
 
-$suite->test('the older quoted login form is still recognised', function () {
+$suite->test('the older quoted login form is still recognised', function (): void {
     strictAssertSame(
         false,
         kinozalIsOK(kinozalLegacyLoginPage()),
@@ -134,7 +134,7 @@ $suite->test('the older quoted login form is still recognised', function () {
     );
 });
 
-$suite->test('the not-authorized answer of get_srv_details is a dead session', function () {
+$suite->test('the not-authorized answer of get_srv_details is a dead session', function (): void {
     // This one never renders a login form, so the password-field marker alone
     // cannot see it -- yet it is the answer the checker actually receives, and
     // loginmgr must re-login on it rather than pass the text upstream.
@@ -145,7 +145,7 @@ $suite->test('the not-authorized answer of get_srv_details is a dead session', f
     );
 });
 
-$suite->test('a logged-in page reads as a live session', function () {
+$suite->test('a logged-in page reads as a live session', function (): void {
     $page = '<div class="mn"><a href="/userdetails.php?id=20244841">fessfess</a>'
         . '<a href="/logout.php">Выход</a></div>'
         . '<form action="/browse.php" method="get" id="srchform">'
@@ -153,7 +153,7 @@ $suite->test('a logged-in page reads as a live session', function () {
     strictAssertSame(true, kinozalIsOK($page), 'a page behind the login wall is fine');
 });
 
-$suite->test('authorized tracker answers read as a live session', function () {
+$suite->test('authorized tracker answers read as a live session', function (): void {
     strictAssertSame(
         true,
         kinozalIsOK('<ul><li>Инфо хеш: ' . str_repeat('A', 40) . '</li><li>Размер части торрента: 2 МБ</li></ul>'),
@@ -166,7 +166,7 @@ $suite->test('authorized tracker answers read as a live session', function () {
     );
 });
 
-$suite->test('torrent bytes read as a live session', function () {
+$suite->test('torrent bytes read as a live session', function (): void {
     $raw = 'd8:announce31:http://tr2.torrent4me.com/ann?uk=X4:infod6:lengthi1e'
         . '4:name9:movie.mkv12:piece lengthi16384e6:pieces20:' . str_repeat("\0", 20) . 'ee';
     strictAssertSame(
@@ -176,7 +176,7 @@ $suite->test('torrent bytes read as a live session', function () {
     );
 });
 
-$suite->test('a torrent whose comment names the signup page is still a torrent', function () {
+$suite->test('a torrent whose comment names the signup page is still a torrent', function (): void {
     // The registration link is a marker of a guest PAGE. A torrent is payload
     // and may carry any bytes at all, so reading the marker out of one would
     // cost a re-login, and the cached session, on every download of it.
@@ -189,7 +189,7 @@ $suite->test('a torrent whose comment names the signup page is still a torrent',
     );
 });
 
-$suite->test('login reports whether the exchange happened, not whether it was accepted', function () {
+$suite->test('login reports whether the exchange happened, not whether it was accepted', function (): void {
     // The verdict belongs to commonAccount::fetch()/check(), which apply it to
     // this same answer the moment login() returns; the other twenty-four
     // accounts report the exchange and nothing more, and a login() that judged
@@ -213,7 +213,7 @@ $suite->test('login reports whether the exchange happened, not whether it was ac
     strictAssertSame(true, isset($client->cookies['uid']), 'cookies are captured either way');
 });
 
-$suite->test('login fails when the tracker cannot be reached at all', function () {
+$suite->test('login fails when the tracker cannot be reached at all', function (): void {
     $client = new KinozalFakeClient();
     $client->responses = ['https://kinozal.guru' => ['status' => 200, 'results' => '']];
     $client->unreachable = 'https://kinozal.guru/takelogin.php';

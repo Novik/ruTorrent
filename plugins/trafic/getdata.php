@@ -56,6 +56,10 @@ if (isset($_REQUEST['mode'])) {
             $val = $st->getMonth();
         } elseif ($mode == 'year') {
             $val = $st->getYear();
+        } else {
+            // A mode with no statistics to answer with.
+            $ret = null;
+            break;
         }
         if (empty($ret)) {
             $ret = $val;

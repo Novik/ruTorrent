@@ -2,6 +2,7 @@
 
 require_once('rules.php');
 
+$cmd = '';
 if (isset($_REQUEST['mode'])) {
     $cmd = $_REQUEST['mode'];
 }

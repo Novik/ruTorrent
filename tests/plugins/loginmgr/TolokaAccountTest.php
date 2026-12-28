@@ -60,7 +60,7 @@ class TolokaFakeClient
 // the answer loginmgr's callers are parsing.
 function tolokaStrict($callback)
 {
-    set_error_handler(function ($number, $message, $file, $line) {
+    set_error_handler(function ($number, $message, $file, $line): void {
         throw new RuntimeException("PHP diagnostic: {$message} ({$file}:{$line})");
     });
     try {
@@ -109,7 +109,7 @@ function tolokaPostedFields($body)
 
 $suite = new StrictTestSuite();
 
-$suite->test('logging in raises no PHP diagnostic', function () {
+$suite->test('logging in raises no PHP diagnostic', function (): void {
     // The form used to be built from an undefined $redirect. On PHP 8 that is
     // a warning per login attempt plus, since 8.1, a deprecation from passing
     // null to rawurlencode().
@@ -117,7 +117,7 @@ $suite->test('logging in raises no PHP diagnostic', function () {
     strictAssertSame(true, $run['returned'], 'a successful post must report success');
 });
 
-$suite->test('the login post carries only fields the form has', function () {
+$suite->test('the login post carries only fields the form has', function (): void {
     $run = tolokaLogin('user', 'secret');
     strictAssertSame(1, count($run['client']->requests), 'login posts exactly one request');
     $request = $run['client']->requests[0];
@@ -142,7 +142,7 @@ $suite->test('the login post carries only fields the form has', function () {
     );
 });
 
-$suite->test('the credentials survive url-encoding', function () {
+$suite->test('the credentials survive url-encoding', function (): void {
     // & = + % and a space all have to come back byte for byte, or the account
     // logs in as somebody else, or not at all.
     $login = 'user&name=x';
@@ -153,7 +153,7 @@ $suite->test('the credentials survive url-encoding', function () {
     strictAssertSame($password, $fields['password'], 'the password must round-trip');
 });
 
-$suite->test('the account does not claim the requested page was fetched', function () {
+$suite->test('the account does not claim the requested page was fetched', function (): void {
     // commonAccount::fetch() only skips its own fetch of the requested url when
     // login() sets this; the login answer here is the forum index, never the
     // torrent that was asked for.

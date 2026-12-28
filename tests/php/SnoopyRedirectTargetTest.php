@@ -93,7 +93,7 @@ function redirectTargetCertificate()
     while (openssl_error_string() !== false) ;
     $path = FileUtil::getTempFilename('redirect-target-tls', 'pem');
     redirectTargetAssert(file_put_contents($path, $pem . $private) > 0, 'The certificate is written');
-    register_shutdown_function(function () use ($path) {
+    register_shutdown_function(function () use ($path): void {
         @unlink($path);
     });
     return $path;
@@ -158,6 +158,7 @@ PHP;
     try {
         stream_set_timeout($pipes[1], 15);
         $address = fgets($pipes[1]);
+        $match = [];
         redirectTargetAssert(
             is_string($address)
             && preg_match('/^127\.0\.0\.1:([0-9]+)\s*$/D', $address, $match) === 1,
@@ -277,7 +278,7 @@ foreach ($transports as $transport => $tls) {
         $status = (is_array($case) && $tls) ? $case[1] : [302];
         $status = is_array($status) ? $status : [$status];
         $tests['a redirect target with ' . $label . ' names no redirect over ' . $transport]
-            = function () use ($header, $status, $ok, $tls) {
+            = function () use ($header, $status, $ok, $tls): void {
                 redirectTargetPeer([redirectWith($header), $ok], $tls, function ($client, $base) use ($status) {
                     $client->fetch($base . '/start');
                     // A response naming a redirect this client will not write
@@ -290,7 +291,7 @@ foreach ($transports as $transport => $tls) {
                         'The caller is given the response that named the redirect: '
                         . $client->status . ' ' . $client->error,
                     );
-                    return function ($requests) {
+                    return function ($requests): void {
                         requestsAreWellFormed($requests);
                         redirectTargetAssert(
                             count($requests) === 1,
@@ -309,7 +310,7 @@ foreach ($transports as $transport => $tls) {
     }
     foreach ($tls ? $kept : array_merge($kept, $keptOverSocket) as $label => $pair) {
         $tests['a redirect to ' . $label . ' is still followed over ' . $transport]
-            = function () use ($pair, $ok, $tls) {
+            = function () use ($pair, $ok, $tls): void {
                 list($header, $expected) = $pair;
                 redirectTargetPeer(
                     [redirectWith($header), $ok],
@@ -319,7 +320,7 @@ foreach ($transports as $transport => $tls) {
                             $client->fetch($base . '/start') && $client->results === 'ok',
                             'The redirect is followed to its answer: ' . $client->error,
                         );
-                        return function ($requests) use ($expected) {
+                        return function ($requests) use ($expected): void {
                             redirectTargetAssert(count($requests) === 2, 'The chain is two requests long');
                             requestsAreWellFormed($requests);
                             $shape = requestLineShape($requests[1]);

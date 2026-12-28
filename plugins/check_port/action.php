@@ -172,6 +172,8 @@ if ($liveAvailable) {
 }
 
 $cache = null;
+$cacheName = null;
+$cacheKey = null;
 $generation = null;
 if ($currentCheckPortCacheTTL > 0) {
     if (function_exists('hash')) {

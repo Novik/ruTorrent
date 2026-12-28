@@ -143,7 +143,7 @@ function authAccountOrigin($name)
 }
 
 $tests = [
-    'every engine that searches logged in searches the origin its account names' => function () {
+    'every engine that searches logged in searches the origin its account names' => function (): void {
         $names = authEngineNames();
         authAssert(count($names) > 0, 'there are engines declaring auth=1 to check');
         $mismatched = [];
@@ -167,7 +167,7 @@ $tests = [
         );
     },
 
-    'the two the scheme used to separate are selected for their own search' => function () {
+    'the two the scheme used to separate are selected for their own search' => function (): void {
         // Neither of these accounts scopes itself to a path, so for them the
         // origin rule and the account's own answer are the same question, and
         // the answer that matters is the one getAccount() will act on.

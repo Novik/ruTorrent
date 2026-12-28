@@ -39,7 +39,7 @@ class SuiteSettingsTest extends TestCase
     {
         $this->assertTrue(getenv('PHP_TEST_ERROR_LOG') !== false, 'php-test.sh names the log (PHP_TEST_ERROR_LOG)');
         $code = 'trigger_error("suite settings probe", E_USER_NOTICE);';
-        ExpectedDiagnostics::expect(['/^Notice: suite settings probe in /'], function () use ($code) {
+        ExpectedDiagnostics::expect(['/^Notice: suite settings probe in /'], function () use ($code): void {
             exec(escapeshellarg(PHP_BINARY) . ' -c ' . escapeshellarg(__DIR__ . '/../php-test.ini')
                 . ' -d display_errors=0 -r ' . escapeshellarg($code), $output, $exit);
             $this->assertEquals(0, $exit, 'the child ran');

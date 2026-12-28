@@ -507,7 +507,7 @@ class FileMoveContainmentTest extends TestCase
         }
         $output = [];
         // A diagnostic goes to the log, not into the answer read from stdout.
-        ExpectedDiagnostics::expect($expected, function () use ($probe, &$output) {
+        ExpectedDiagnostics::expect($expected, function () use ($probe, &$output): void {
             exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=0 '
                 . escapeshellarg($probe) . ' 2>&1', $output);
         });

@@ -285,7 +285,7 @@ class TelegramTest extends TestCase
 
     public function testClientRejectsTransportExceptions()
     {
-        $client = new rTelegramClient(function ($url, $payload, $options) {
+        $client = new rTelegramClient(function ($url, $payload, $options): void {
             throw new Exception('network secret-token failure');
         });
         $result = $client->send('secret-token', '1', 'hello');

@@ -71,7 +71,7 @@ $quarterMinute = 15;
 $schedule_rand = 10;
 
 $tests = [
-    'reloads do not move the fire time' => function () use ($hourly) {
+    'reloads do not move the fire time' => function () use ($hourly): void {
         $now = 1755200000;
         $first = scheduleFiresAt('ratio', $hourly, $now);
 
@@ -83,7 +83,7 @@ $tests = [
             );
         }
     },
-    'intervals longer than an hour are stable too' => function () use ($daily) {
+    'intervals longer than an hour are stable too' => function () use ($daily): void {
         $now = 1755200000;
         $first = scheduleFiresAt('loginmgr', $daily, $now);
 
@@ -95,7 +95,7 @@ $tests = [
             );
         }
     },
-    'intervals shorter than a minute are stable too' => function () use ($quarterMinute) {
+    'intervals shorter than a minute are stable too' => function () use ($quarterMinute): void {
         $now = 1755200000;
         $first = scheduleFiresAt('erasedata', $quarterMinute, $now);
 
@@ -107,7 +107,7 @@ $tests = [
             );
         }
     },
-    'a task that already fired moves to the next slot, not a fresh interval' => function () use ($hourly) {
+    'a task that already fired moves to the next slot, not a fresh interval' => function () use ($hourly): void {
         $now = 1755200000;
         $first = scheduleFiresAt('ratio', $hourly, $now);
 
@@ -122,14 +122,14 @@ $tests = [
             'A reload just before the next fire moved it',
         );
     },
-    'the task keeps firing on its own period' => function () use ($hourly) {
+    'the task keeps firing on its own period' => function () use ($hourly): void {
         $now = 1755200000;
         $first = scheduleFiresAt('scheduler', $hourly, $now);
         $next = scheduleFiresAt('scheduler', $hourly, $first + 1);
 
         scheduleAssertSame($first + $hourly, $next, 'The period drifted after the task fired');
     },
-    'a reload never asks for an immediate run' => function () use ($hourly) {
+    'a reload never asks for an immediate run' => function () use ($hourly): void {
         for ($second = 0; $second < 120; $second++) {
             $start = rTorrentSettings::getAlignedStart('autowatch', $hourly, 1755200000 + $second * 29);
             scheduleAssertTrue(
@@ -138,7 +138,7 @@ $tests = [
             );
         }
     },
-    'each task gets its own slot within the jitter window' => function () use ($hourly) {
+    'each task gets its own slot within the jitter window' => function () use ($hourly): void {
         global $schedule_rand;
         $schedule_rand = 10;
 
@@ -160,7 +160,7 @@ $tests = [
         }
         scheduleAssertTrue(count(array_unique($offsets)) > 1, 'Every task landed on the same second');
     },
-    'a reload inside the jitter window does not move a getScheduleCommand fire time' => function () {
+    'a reload inside the jitter window does not move a getScheduleCommand fire time' => function (): void {
         global $schedule_rand;
 
         // The window this case exists to walk runs from the interval boundary
@@ -210,7 +210,7 @@ $tests = [
             );
         }
     },
-    'a getScheduleCommand fire time holds for a whole interval of reloads' => function () {
+    'a getScheduleCommand fire time holds for a whole interval of reloads' => function (): void {
         $name = 'ratio';
         $intervalMinutes = 60;
         $interval = $intervalMinutes * 60;
@@ -232,7 +232,7 @@ $tests = [
             'The slot after a fire is not one interval later',
         );
     },
-    'each scheduled task gets its own getScheduleCommand slot' => function () {
+    'each scheduled task gets its own getScheduleCommand slot' => function (): void {
         global $schedule_rand;
 
         $intervalMinutes = 5;
@@ -258,7 +258,7 @@ $tests = [
         scheduleAssertTrue(count(array_unique($offsets)) > 1, 'Every task landed on the same second');
         scheduleAssertTrue(max($offsets) <= $schedule_rand, 'A task landed outside the jitter window');
     },
-    'the clock seam is optional' => function () {
+    'the clock seam is optional' => function (): void {
         // Production callers -- plugins/trafic/init.php and
         // plugins/rss/rss.php -- pass four arguments and get time(). Retried
         // until the second holds still across the call, since a tick

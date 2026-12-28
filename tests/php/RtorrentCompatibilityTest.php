@@ -244,7 +244,7 @@ class RtorrentCompatibilityTest extends TestCase
 
     private function loadMethodAliases($settings, $file)
     {
-        $loader = function () use ($file) {
+        $loader = function () use ($file): void {
             require __DIR__ . '/../../php/' . $file;
         };
         $loader = $loader->bindTo($settings, get_class($settings));

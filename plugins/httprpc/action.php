@@ -296,6 +296,7 @@ try {
                     $theCache = new rpcCache();
                     $dTorrents = [];
                     $torrents = [];
+                    $current_index = null;
                     foreach (httprpcValues($req->val) as $index => $value) {
                         if ($index % $cnt == 0) {
                             $current_index = $value;
@@ -613,9 +614,8 @@ try {
                     if ($req->success(true)) {
                         for ($i = 0; $i < count($req->val); $i += 2) {
                             $tracker = explode('#', rXMLRPCRequest::unescapeValue($req->val[$i + 1]));
-                            if (!empty($tracker)) {
-                                unset($tracker[ count($tracker) - 1 ]);
-                            }
+                            // Drop what follows the last '#', which is empty.
+                            unset($tracker[ count($tracker) - 1 ]);
                             $result[ $req->val[$i] ] = array_chunk($tracker, $cnt);
                         }
                     }
