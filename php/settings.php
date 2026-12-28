@@ -190,7 +190,8 @@ class rTorrentSettings
             $parts = explode('.', $this->version);
             $this->iVersion = 0;
             for ($i = 0; $i < count($parts); $i++) {
-                $this->iVersion = ($this->iVersion << 8) + $parts[$i];
+                // A part such as "8-dev" counts for the number it starts with.
+                $this->iVersion = ($this->iVersion << 8) + (int) $parts[$i];
             }
 
             if ($this->iVersion > 0x806) {
