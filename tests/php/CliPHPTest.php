@@ -141,6 +141,97 @@ class CliPHPTest extends TestCase
         $this->assertTrue(!is_file($cache) || strpos(file_get_contents($cache), 'no-such-php') === false, 'a missing binary leaves nothing behind');
     }
 
+    public function testTheProbeRtorrentRunsReportsWhatItsShellFinds()
+    {
+        $this->fresh();
+        mkdir($this->dir . '/bin');
+        $php = $this->fake('bin/php');
+        putenv('PATH=' . $this->dir . '/bin:' . $this->savedPath);
+        $result = CliPHP::parseProbe($this->shell('php'), 'php');
+        $this->assertEquals(CliPHP::OLD, $result['state'], 'a bare name is what the shell\'s PATH finds');
+        $this->assertEquals($php, $result['path'], 'named by where it was found');
+        $this->assertEquals('7.0.33', $result['version'], 'with its version');
+        $this->assertEquals('rtorrent', $result['via'], 'and said to be rTorrent\'s');
+        $message = (string) CliPHP::describe($result);
+        $this->assertTrue(strpos($message, 'PHP at ' . $php . ', the php rTorrent runs, is 7.0.33') !== false, 'which the message says: ' . $message);
+
+        putenv('FAKE_PHP_VERSION=8.3.38');
+        $this->assertEquals(CliPHP::OK, CliPHP::parseProbe($this->shell($php), $php)['state'], 'a path is run as given');
+
+        putenv('FAKE_PHP_VERSION=none');
+        $this->assertEquals(CliPHP::BROKEN, CliPHP::parseProbe($this->shell($php), $php)['state'], 'one that does not run');
+        putenv('FAKE_PHP_VERSION');
+
+        chmod($php, 0644);
+        $result = CliPHP::parseProbe($this->shell($php), $php);
+        $this->assertEquals(CliPHP::MISSING, $result['state'], 'one it may not execute');
+        $this->assertTrue(strpos((string) CliPHP::describe($result), $php . ' is not an executable file for the rTorrent user') !== false, 'is named');
+
+        putenv('PATH=' . $this->dir . '/nowhere');
+        $result = CliPHP::parseProbe($this->shell('php'), 'php');
+        $this->assertEquals(CliPHP::MISSING, $result['state'], 'and a PATH without php is definite: the helper would not start');
+        $this->assertTrue(strpos((string) CliPHP::describe($result), 'rTorrent finds no php in its PATH') !== false, 'and said so');
+    }
+
+    public function testAnAnswerThatIsNoProbeAnswerConcludesNothing()
+    {
+        $this->fresh();
+        foreach ([null, '', "1000\n1000 1001\n/home/rtorrent\n"] as $output) {
+            $result = CliPHP::parseProbe($output, 'php');
+            $this->assertEquals(CliPHP::UNKNOWN, $result['state'], 'unknown: ' . var_export($output, true));
+            $this->assertEquals(null, CliPHP::describe($result), 'and nothing refused');
+        }
+    }
+
+    public function testRtorrentsAnswerIsCachedPerInstanceAndBinary()
+    {
+        $this->fresh();
+        $php = $this->fake('php');
+        $cache = $this->dir . '/cliphp.json';
+        $runs = 0;
+        $run = function ($script, $name) use (&$runs) {
+            $runs++;
+            return($this->shell($name, $script));
+        };
+        $first = CliPHP::inspectThroughRtorrent($php, $run, $cache, 'one');
+        $this->assertEquals(CliPHP::OLD, $first['state'], 'rTorrent\'s answer');
+        $this->assertEquals($first, CliPHP::inspectThroughRtorrent($php, $run, $cache, 'one'), 'is kept');
+        $this->assertEquals(1, $runs, 'so rTorrent is asked once');
+
+        CliPHP::inspectThroughRtorrent($php, $run, $cache, 'two');
+        $this->assertEquals(2, $runs, 'a restarted rTorrent, whose PATH may differ, is asked again');
+
+        putenv('FAKE_PHP_VERSION=8.3.38');
+        file_put_contents($php, file_get_contents($php) . "\n");
+        $this->assertEquals(CliPHP::OK, CliPHP::inspectThroughRtorrent($php, $run, $cache, 'two')['state'], 'a replaced binary');
+        $this->assertEquals(3, $runs, 'is asked about again');
+
+        // A path this host cannot stat is kept for CliPHP::TTL seconds.
+        $gone = $this->dir . '/not-here/php';
+        $missing = function ($script, $name) use (&$runs) {
+            $runs++;
+            return("cliphp-path=" . $name . "\ncliphp-state=missing\n");
+        };
+        CliPHP::inspectThroughRtorrent($gone, $missing, $cache, 'two');
+        CliPHP::inspectThroughRtorrent($gone, $missing, $cache, 'two');
+        $this->assertEquals(4, $runs, 'an answer about it is kept');
+        $data = json_decode(file_get_contents($cache), true);
+        foreach ($data as $id => $entry) {
+            $data[$id]['time'] = $entry['time'] - CliPHP::TTL - 1;
+        }
+        file_put_contents($cache, json_encode($data));
+        CliPHP::inspectThroughRtorrent($gone, $missing, $cache, 'two');
+        $this->assertEquals(5, $runs, 'until it is older than the TTL');
+
+        $none = function ($script, $name) use (&$runs) {
+            $runs++;
+            return(null);
+        };
+        CliPHP::inspectThroughRtorrent('php', $none, $cache, 'two');
+        CliPHP::inspectThroughRtorrent('php', $none, $cache, 'two');
+        $this->assertEquals(7, $runs, 'no answer is not kept');
+    }
+
     // The runner calls no setUp(): each test starts from here. Its files are
     // in the TMPDIR the runner gives this file and removes after it.
     private function fresh()
@@ -153,6 +244,12 @@ class CliPHPTest extends TestCase
         putenv('PATH=' . $this->savedPath);
         putenv('FAKE_PHP_VERSION');
         putenv('FAKE_PHP_CALLS');
+    }
+
+    // What CliPHP::PROBE_SCRIPT prints when a shell runs it for $php.
+    private function shell($php, $script = CliPHP::PROBE_SCRIPT)
+    {
+        return(shell_exec('/bin/sh -c ' . escapeshellarg($script) . ' sh ' . escapeshellarg($php)));
     }
 
     private function fake($name)

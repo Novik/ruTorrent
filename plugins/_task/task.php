@@ -102,8 +102,9 @@ class rTask
                 }
                 fputs($sh, 'echo $last > "${dir}"/status' . "\n");
                 // notify.php announces the end of the task, and is not started
-                // under a command-line PHP that cannot run it.
-                if (CliPHP::problem() === null) {
+                // under a command-line PHP that cannot run it: rTorrent's, unless
+                // the task runs as the web server's user.
+                if (CliPHP::problem((bool) ($flags & self::FLG_RUN_AS_WEB)) === null) {
                     fputs($sh, Utility::getPHP() . ' ' . escapeshellarg(dirname(__FILE__) . '/notify.php') . ' '
                         . '$last "${dir}" '
                         . escapeshellarg(User::getUser()) . ' '

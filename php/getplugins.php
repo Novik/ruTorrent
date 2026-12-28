@@ -171,24 +171,34 @@ function findRemoteEXE($exe, $err, &$remoteRequests)
 }
 
 // Why the command-line PHP cannot run plugin helper scripts, as a JavaScript
-// string naming the binary and what it reported, or null. rTorrent starts most
-// helpers, so the PHP on this host stands for them only when rTorrent runs
-// here too. A PHP that is not found at all is reported by the checks for
-// missing programs instead.
+// string naming the binary and what it reported, or null. With rTorrent
+// linked it is rTorrent's answer, naming what its shell found. A PHP that this
+// process alone cannot find is left to the checks for missing programs.
 function cliPHPTrouble()
 {
-    if (!User::isLocalMode()) {
-        return(null);
-    }
     $found = CliPHP::current();
+    $rtorrent = ($found['via'] === 'rtorrent');
     if ($found['state'] === CliPHP::OLD) {
         $detail = $found['path'] . ' is ' . $found['version'];
     } elseif ($found['state'] === CliPHP::BROKEN) {
         $detail = $found['path'] . ' did not run';
+    } elseif ($rtorrent && ($found['state'] === CliPHP::MISSING)) {
+        $detail = ($found['path'] === '') ? 'no ' . $found['name'] . ' in its PATH' : $found['path'] . ' is not an executable file';
     } else {
         return(null);
     }
-    return(json_encode($detail, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
+    return(json_encode(
+        ($rtorrent ? 'rTorrent: ' : '') . $detail,
+        JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE,
+    ));
+}
+
+// Whether rTorrent has said which PHP it runs. Its answer covers what the
+// test for a missing program would find, and says more.
+function cliPHPAnswered()
+{
+    $found = CliPHP::current();
+    return(($found['via'] === 'rtorrent') && ($found['state'] !== CliPHP::UNKNOWN));
 }
 
 function testRemoteRequests($remoteRequests)
@@ -450,6 +460,10 @@ if ($handle = opendir('../plugins')) {
                             continue;
                         }
                         foreach ($info['rtorrent.external.error'] as $external) {
+                            if (($external == 'php') && cliPHPAnswered()) {
+                                $phpRequired = true;
+                                continue;
+                            }
                             $remoteStr = "noty('" . $file . ": '+theUILang.rTorrentExternalNotFoundError+' ('+'" . $external . "'+').','error');";
                             $remoteStr .= "thePlugins.get('" . $file . "').disable();";
                             if ($localHostedMode) {
@@ -503,6 +517,9 @@ if ($handle = opendir('../plugins')) {
                     if ($do_diagnostic) {
                         if ($theSettings->linkExist) {
                             foreach ($info['rtorrent.external.warning'] as $external) {
+                                if (($external == 'php') && cliPHPAnswered()) {
+                                    continue;
+                                }
                                 $remoteStr = "noty('" . $file . ": '+theUILang.rTorrentExternalNotFoundWarning+' ('+'" . $external . "'+').','error');";
                                 if ($localHostedMode) {
                                     $externelEXE = findEXE($external);

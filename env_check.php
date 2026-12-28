@@ -459,6 +459,22 @@ if (fn_available('exec', $disabled) && !is_readable($cliPHPFile)) {
     }
 }
 
+// A CliPHP result in a few words: where the php is and what it said.
+function cli_php_label($found)
+{
+    switch ($found['state']) {
+        case CliPHP::OK:
+        case CliPHP::OLD:
+            return($found['path'] . ' (PHP ' . $found['version'] . ')');
+        case CliPHP::BROKEN:
+            return($found['path'] . ' (did not run)');
+        case CliPHP::MISSING:
+            return(($found['path'] === '') ? 'no ' . $found['name'] . ' in PATH'
+                : $found['path'] . (($found['via'] === 'rtorrent') ? ' (not an executable file for it)' : ' (not an executable file)'));
+    }
+    return('no ' . $found['name'] . ' in PATH');
+}
+
 // ---- Config validators + writable paths ----------------------------------
 if ($cfg === null) {
     check('config', null, 'ruTorrent config', 'conf/config.php not found -- run this from your ruTorrent directory to validate config');
@@ -671,6 +687,27 @@ if ($transportAvailable && $cfg && Requirements::scgiConfigured($cfg['scgi_host'
                 : 'none since rtorrent last started -- torrents added outside the web UI get no '
                   . 'ratio group, added time or history entry. Open ruTorrent once, or run '
                   . '"php php/initplugins.php <user>" when rtorrent starts');
+        }
+
+        // rTorrent starts the plugin helpers, with its own PATH and as its own
+        // user, so the PHP they get is the one rTorrent's shell finds -- which
+        // need not be the one this shell finds. Ask it, and name both when
+        // they differ: that difference is what goes wrong.
+        if (isset($cliPHP) && class_exists('CliPHP', false)) {
+            $probe = scgi_call($cfg['scgi_host'], $cfg['scgi_port'], 'execute.capture', ['', 'sh', '-c', CliPHP::PROBE_SCRIPT, 'sh', $cliPHP]);
+            $theirs = CliPHP::parseProbe(is_string($probe) ? html_entity_decode($probe, ENT_QUOTES | ENT_XML1, 'UTF-8') : null, $cliPHP);
+            if ($theirs['state'] === CliPHP::UNKNOWN) {
+                check('rtorrent', null, 'php for rTorrent', 'rtorrent did not say which php it runs');
+            } else {
+                $detail = 'rTorrent finds ' . cli_php_label($theirs);
+                if (($theirs['path'] !== $found['path']) || ($theirs['version'] !== $found['version'])) {
+                    $detail .= '; this shell finds ' . cli_php_label($found);
+                }
+                if ($theirs['state'] !== CliPHP::OK) {
+                    $detail .= " -- rTorrent's php runs the plugin helper scripts and " . $needs;
+                }
+                check('rtorrent', $theirs['state'] === CliPHP::OK, 'php for rTorrent', $detail);
+            }
         }
     }
 } else {

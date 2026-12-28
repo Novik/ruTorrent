@@ -99,15 +99,22 @@ class GetpluginsHarness
      */
     public function withRtorrent($uid = 1000, $gids = '1000 1001', $version = null, $methods = null)
     {
-        $this->daemon = new FakeRtorrentDaemon(
+        $this->withResponder(
             new GetpluginsRtorrentResponder($uid, $gids, '/home/rtorrent', $version, $methods),
-            $this->path('calls.log'),
-            false,
-            [dirname(__FILE__) . '/GetpluginsRtorrentResponder.php'],
+            dirname(__FILE__) . '/GetpluginsRtorrentResponder.php',
         );
+        return $uid;
+    }
+
+    /**
+     * Makes rTorrent answer through $responder, an object of a class that
+     * $classFile defines, for a case that needs answers of its own.
+     */
+    public function withResponder($responder, $classFile)
+    {
+        $this->daemon = new FakeRtorrentDaemon($responder, $this->path('calls.log'), false, [$classFile]);
         $this->port = $this->daemon->port();
         $this->host = '127.0.0.1';
-        return $uid;
     }
 
     /**
