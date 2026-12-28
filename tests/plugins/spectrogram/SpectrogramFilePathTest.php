@@ -50,11 +50,30 @@ class SpectrogramFilePathTest extends TestCase
         $this->assertPassed('sample\\"apostrophe\'file.txt', true);
     }
 
+    public function testAFileWithoutAPathGetsTheTaskFailure()
+    {
+        // The path is empty both before and after the torrent is opened.
+        $run = $this->drive([[''], [0, '', 0]]);
+        $task = json_decode($run['out'], true);
+        $this->assertTrue(
+            is_array($task) && isset($task['status']) && $task['status'] === 255,
+            'a file without a path is answered with a failed task; got ' . $run['out'] . ' ' . $run['err'],
+        );
+    }
+
     private function assertPassed($name, $closed)
     {
         $path = $this->base . '/' . $name;
         // Spares answer the task's own request to rtorrent, so the tool never runs.
-        $replies = array_merge($closed ? [[''], [0, $path, 0]] : [[$path]], [['0'], ['0']]);
+        $run = $this->drive(array_merge($closed ? [[''], [0, $path, 0]] : [[$path]], [['0'], ['0']]));
+        $task = json_decode($run['out'], true);
+        $script = is_array($task) && isset($task['no'])
+            ? (string) @file_get_contents($this->base . '/profile/settings/tasks/' . $task['no'] . '/start.sh') : '';
+        $this->assertTrue(strpos($script, '--no-glob ' . escapeshellarg($path)) !== false, 'the tool is given ' . $name . ' right after --no-glob; got ' . $run['out'] . ' ' . $run['err']);
+    }
+
+    private function drive($replies)
+    {
         if ($this->daemon !== null) {
             $this->daemon->stop();
         }
@@ -67,10 +86,7 @@ class SpectrogramFilePathTest extends TestCase
             . 'require_once(' . var_export($root . '/conf/config.php', true) . ");\n"
             . '$_REQUEST = ["hash" => "0123456789ABCDEF0123456789ABCDEF01234567", "no" => "0", "cmd" => "sox"];' . "\n"
             . 'chdir(' . var_export($root . '/plugins/spectrogram', true) . "); require 'action.php';\n");
-        $run = PhpProcess::run(array_merge(PhpProcess::sameIni(), [$this->base . '/drive.php']));
-        $task = json_decode($run['out'], true);
-        $script = is_array($task) && isset($task['no'])
-            ? (string) @file_get_contents($this->base . '/profile/settings/tasks/' . $task['no'] . '/start.sh') : '';
-        $this->assertTrue(strpos($script, '--no-glob ' . escapeshellarg($path)) !== false, 'the tool is given ' . $name . ' right after --no-glob; got ' . $run['out'] . ' ' . $run['err']);
+
+        return PhpProcess::run(array_merge(PhpProcess::sameIni(), [$this->base . '/drive.php']));
     }
 }

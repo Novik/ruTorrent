@@ -303,10 +303,8 @@ class Snoopy
     {
         $parts = @parse_url((string) $URI);
         $scopedCredentials = is_array($parts) && isset($parts['user']);
-        if ($scopedCredentials) {
-            $previousUser = $this->user;
-            $previousPass = $this->pass;
-        }
+        $previousUser = $this->user;
+        $previousPass = $this->pass;
         try {
             return $this->fetchRequest($URI, $method, $content_type, $body);
         } finally {

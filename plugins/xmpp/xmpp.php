@@ -63,6 +63,10 @@ class rXmpp
             $this->advancedSettings = 0;
             $this->jabberFor = "";
             $this->message = $this->message_templ;
+            // With advanced settings on, a field the request leaves out keeps its default.
+            $jabberHost = $this->jabberHost;
+            $jabberPort = $this->jabberPort;
+            $useEncryption = $this->useEncryption;
             foreach ($vars as $var) {
                 // An escaped value went out through encodeURIComponent() and
                 // comes back through the inverse of that one: a space

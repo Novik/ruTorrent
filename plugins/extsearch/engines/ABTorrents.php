@@ -46,7 +46,7 @@ class ABTorrentsEngine extends commonEngine
                 $item = $this->getNewEntry();
                 $item["desc"] = $url . "/pm_system.php?action=view_mailbox";
                 $item["name"] = "ABTorrents > Double-click here then read all unread messages to grant torrent access";
-                $ret[$link] = $item;
+                $ret[""] = $item;
                 break;
             }
 

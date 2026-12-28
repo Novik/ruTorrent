@@ -87,6 +87,7 @@ PHP;
     try {
         stream_set_timeout($pipes[1], 5);
         $address = fgets($pipes[1]);
+        $match = [];
         stateAssert(
             is_string($address) && preg_match('/^127\.0\.0\.1:([0-9]+)\s*$/D', $address, $match) === 1,
             'The peer announces its local port',

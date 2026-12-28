@@ -28,7 +28,14 @@ class rTorrentSettings
 }
 class rXMLRPCCommand
 {
-    public function __construct($name, $args = []) {}
+    public $name;
+    public $args;
+
+    public function __construct($name, $args = [])
+    {
+        $this->name = $name;
+        $this->args = $args;
+    }
 }
 class rXMLRPCRequest
 {
