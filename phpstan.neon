@@ -1,5 +1,5 @@
 parameters:
-	level: 0
+	level: 1
 	phpVersion: 70400
 
 	paths:
@@ -14,6 +14,154 @@ parameters:
 		- php/Snoopy.class.inc
 
 	ignoreErrors:
+		# php/getplugins.php and php/initplugins.php include each plugin's
+		# init.php from inside their plugin loop, and php/doneplugins.php
+		# each done.php, so these are the loop's variables: the JavaScript
+		# being built ($jResult, $jEnd), the plugin's entry ($plugin, $pInfo)
+		# and the settings ($theSettings). PHPStan reads the included file on
+		# its own and cannot see that scope. Only these names and only these
+		# two files per plugin, so any other variable they use is still
+		# checked.
+		-
+			identifier: variable.undefined
+			message: '#^Variable \$(jResult|plugin|theSettings|pInfo|jEnd) might not be defined\.$#'
+			paths:
+				- plugins/*/init.php
+				- plugins/*/done.php
+
+		# conf/config.php is read at file scope (php/util.php requires it,
+		# and $rootPath is php/util.php's own), so its settings are globals
+		# every script under php/ and plugins/ sees after util.php. PHPStan
+		# does not follow the require into the caller's scope. Named one by
+		# one: a name config.php does not set still fails. The tests below
+		# include config.php themselves to read its values.
+		-
+			identifier: variable.undefined
+			message: '#^Variable \$(XMLRPCMountPoint|do_diagnostic|localHostedMode|profileMask|rootPath|saveUploadedTorrents|tempDirectory|topDirectory) might not be defined\.$#'
+			paths:
+				- php/*
+				- plugins/*
+		-
+			identifier: variable.undefined
+			message: '#^Variable \$(XMLRPCMountPoint|localhosts|log_file|profileMask|scgi_host|scgi_port|topDirectory) might not be defined\.$#'
+			paths:
+				- tests/php/ConfigTest.php
+				- tests/php/EnvCheckShippedConfigTest.php
+
+		# A plugin reads its own conf.php through
+		# eval(FileUtil::getPluginConf('name')), which require()s conf.php,
+		# conf.local.php and the user's copy into the current scope; the
+		# plugin loaders do the same before init.php. PHPStan does not look
+		# into eval(). Each entry is the variables that plugin's conf.php
+		# sets, and holds only under that plugin's directory.
+		-
+			identifier: variable.undefined
+			message: '#^Variable \$checkUserPermissions might not be defined\.$#'
+			path: plugins/_getdir/*
+		-
+			identifier: variable.undefined
+			message: '#^Variable \$(maxConcurentTasks|showTabAlways) might not be defined\.$#'
+			path: plugins/_task/*
+		-
+			identifier: variable.undefined
+			message: '#^Variable \$autodebug_enabled might not be defined\.$#'
+			path: plugins/autotools/*
+		-
+			identifier: variable.undefined
+			message: '#^Variable \$(useWebsiteIPv4|useWebsiteIPv6) might not be defined\.$#'
+			path: plugins/check_port/*
+		-
+			identifier: variable.undefined
+			message: '#^Variable \$(pathToCreatetorrent|useExternal|useInternalHybrid) might not be defined\.$#'
+			path: plugins/create/*
+		-
+			identifier: variable.undefined
+			message: '#^Variable \$datadir_debug_enabled might not be defined\.$#'
+			path: plugins/datadir/*
+		-
+			identifier: variable.undefined
+			message: '#^Variable \$(diskUpdateInterval|freeBytesInMeter|notifySpaceLimit|partitionDirectory) might not be defined\.$#'
+			path: plugins/diskspace/*
+		-
+			identifier: variable.undefined
+			message: '#^Variable \$arguments might not be defined\.$#'
+			path: plugins/dump/*
+		-
+			identifier: variable.undefined
+			message: '#^Variable \$(enableForceDeletion|garbageCheckInterval|replaceRemoveTorrent) might not be defined\.$#'
+			path: plugins/erasedata/*
+		-
+			identifier: variable.undefined
+			message: '#^Variable \$showItemDescription might not be defined\.$#'
+			path: plugins/feeds/*
+		-
+			identifier: variable.undefined
+			message: '#^Variable \$(maxfiles|maxfilesize|queuefiles) might not be defined\.$#'
+			path: plugins/filedrop/*
+		-
+			identifier: variable.undefined
+			message: '#^Variable \$(dnsResolver|dnsResolverTimeout|retrieveComments|retrieveCountry|retrieveHost) might not be defined\.$#'
+			path: plugins/geoip/*
+		-
+			identifier: variable.undefined
+			message: '#^Variable \$partsToRemove might not be defined\.$#'
+			path: plugins/lookat/*
+		-
+			identifier: variable.undefined
+			message: '#^Variable \$updateInterval might not be defined\.$#'
+			paths:
+				- plugins/rutracker_check/*
+				- plugins/scheduler/*
+		-
+			identifier: variable.undefined
+			message: '#^Variable \$extensions might not be defined\.$#'
+			path: plugins/screenshots/*
+		-
+			identifier: variable.undefined
+			message: '#^Variable \$(arguments|extensions) might not be defined\.$#'
+			path: plugins/spectrogram/*
+		-
+			identifier: variable.undefined
+			message: '#^Variable \$hideTrackers might not be defined\.$#'
+			path: plugins/tracklabels/*
+		-
+			identifier: variable.undefined
+			message: '#^Variable \$(collectStatForTorrents|disableClearButton|storeDeletedTorrentsStatsDuring|updateInterval) might not be defined\.$#'
+			path: plugins/trafic/*
+		# The check_port tests read the shipped conf.php the same way.
+		-
+			identifier: variable.undefined
+			message: '#^Variable \$(checkPortTimeout|failoverProvidersIPv4|failoverProvidersIPv6|useWebsiteIPv4|useWebsiteIPv6) might not be defined\.$#'
+			paths:
+				- tests/php/CheckPortCacheActionFixture.php
+				- tests/php/CheckPortProvidersTest.php
+
+		# The request body is read with the PHP 5 idiom
+		#
+		#     if (!isset($HTTP_RAW_POST_DATA)) {
+		#         $HTTP_RAW_POST_DATA = file_get_contents("php://input");
+		#     }
+		#     if (isset($HTTP_RAW_POST_DATA)) { ... }
+		#
+		# PHP 7 no longer sets $HTTP_RAW_POST_DATA, so the first isset() is
+		# false inside a function and the second always true. Both are
+		# harmless, and the idiom is the same in every handler that reads a
+		# body; this names only that variable.
+		-
+			identifier: isset.variable
+			message: '#^Variable \$HTTP_RAW_POST_DATA in isset\(\) (always exists and is not nullable|is never defined)\.$#'
+			paths:
+				- php/*
+				- plugins/*
+
+		# php/settings.php includes the php/methods-*.php file for the
+		# running rtorrent from inside rTorrentSettings::obtain(), and each
+		# file adds its aliases to that object through $this.
+		-
+			identifier: variable.undefined
+			message: '#^Variable \$this might not be defined\.$#'
+			path: php/methods-*.php
+
 		# Each test file is run on its own by tests/php-test.sh, so a test
 		# stands up the collaborators it needs itself:
 		#
@@ -28,7 +176,7 @@ parameters:
 		#
 		# Named class by class rather than by identifier, so a static call
 		# that is simply wrong -- on a class no test stands in for -- still
-		# fails the build, as does everything else level 0 reports about
+		# fails the build, as does everything else PHPStan reports about
 		# tests/: unknown classes and functions, undefined variables.
 		-
 			identifier: staticProperty.notFound
