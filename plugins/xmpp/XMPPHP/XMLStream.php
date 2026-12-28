@@ -309,6 +309,9 @@ class XMPPHP_XMLStream {
 	public function connect($timeout = 30, $persistent = false, $sendinit = true) {
 		$this->sent_disconnect = false;
 		$starttime = time();
+		# Before PHP 8 stream_socket_client() takes no null context, and
+		# set_context() is only called when encryption is configured.
+		$context = $this->context ? $this->context : stream_context_create();
 
 		do {
 			$this->disconnected = false;
@@ -322,7 +325,7 @@ class XMPPHP_XMLStream {
 			if($this->use_ssl) $conntype = 'ssl';
 			$this->log->log("Connecting to $conntype://{$this->host}:{$this->port}");
 			try {
-				$this->socket = @stream_socket_client("$conntype://{$this->host}:{$this->port}", $errno, $errstr, $timeout, $conflag, $this->context);
+				$this->socket = @stream_socket_client("$conntype://{$this->host}:{$this->port}", $errno, $errstr, $timeout, $conflag, $context);
 			} catch (Exception $e) {
 				throw new XMPPHP_Exception($e->getMessage());
 			}
@@ -605,9 +608,11 @@ class XMPPHP_XMLStream {
 				}
 			}
 			if(is_array($this->xmlobj)) {
-				$this->xmlobj = array_slice($this->xmlobj, 0, 1);
-				if(isset($this->xmlobj[0]) && $this->xmlobj[0] instanceof XMPPHP_XMLObj) {
-					$this->xmlobj[0]->subs = null;
+				# Keep the stream element under its depth, 1, where the next
+				# stanza's startXML() attaches to it.
+				$this->xmlobj = array_slice($this->xmlobj, 0, 1, true);
+				if(isset($this->xmlobj[1]) && $this->xmlobj[1] instanceof XMPPHP_XMLObj) {
+					$this->xmlobj[1]->subs = null;
 				}
 			}
 			unset($this->xmlobj[2]);

@@ -35,7 +35,8 @@ class XmppDispatchRecorder
 // XMLStream keeps each handler as an array of a method name and an object
 // and calls the method by name when a stanza or event matches. These tests
 // register each kind of handler -- XPath, namespace, id and event -- and
-// check that it is called.
+// check that it is called, then send a whole notification to a scripted
+// server.
 class XmppHandlerDispatchTest extends TestCase
 {
     private const STREAM = "<stream:stream xmlns='jabber:client'"
@@ -84,6 +85,52 @@ class XmppHandlerDispatchTest extends TestCase
         $probe->event('custom', 'payload');
 
         $this->assertEquals(['payload'], $recorder->calls, 'the event handler must receive the payload');
+    }
+
+    // notify.php's sequence -- connect, wait for the session, presence,
+    // message, disconnect -- against XmppServerFixture.php on loopback.
+    public function testNotificationReachesTheServer()
+    {
+        $process = proc_open(
+            [PHP_BINARY, __DIR__ . '/XmppServerFixture.php'],
+            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+        );
+        $this->assertTrue(is_resource($process), 'the scripted server must start');
+        fclose($pipes[0]);
+        $port = 0;
+        $line = fgets($pipes[1]);
+        if (is_string($line) && preg_match('/^port (\d+)$/', trim($line), $m)) {
+            $port = (int) $m[1];
+        }
+
+        $error = '';
+        if ($port > 0) {
+            $client = new XMPPHP_XMPP('127.0.0.1', $port, 'user', 'secret', 'rutorrent', 'localhost');
+            $client->useEncryption(false);
+            try {
+                $client->connect(5);
+                $client->processUntil('session_start', 10);
+                $client->presence();
+                $client->message('friend@localhost', 'download finished');
+                $client->disconnect();
+            } catch (Throwable $e) {
+                $error = get_class($e) . ': ' . $e->getMessage();
+            }
+        }
+        $output = (string) $line . stream_get_contents($pipes[1]);
+        $errors = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        proc_close($process);
+
+        $this->assertTrue($port > 0, 'the scripted server must report its port, got: ' . $output . $errors);
+        $this->assertEquals('', $error, 'the client must complete the exchange without an exception, got: ' . $error);
+        $this->assertTrue(
+            strpos($output, "message friend@localhost download finished\n") !== false,
+            'the server must receive the message, got: ' . $output . $errors,
+        );
+        $this->assertTrue(strpos($output, "closed\n") !== false, 'the client must close the stream');
     }
 
     private function newProbe()
