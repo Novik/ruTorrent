@@ -112,9 +112,11 @@ class CliPHP
     // of rTorrent from the next, whose PATH may differ.
     //
     // An answer is kept in $cacheFile keyed by the binary as this host sees it
-    // when it can stat that path, and for TTL seconds when it cannot. No
+    // when it can stat that path, and for TTL seconds when it cannot. With
+    // $sameHost false rTorrent runs elsewhere, a file here at the same path is
+    // not the one it found, and every answer is kept for TTL seconds. No
     // answer is not kept.
-    public static function inspectThroughRtorrent($php, $run, $cacheFile = null, $instance = '')
+    public static function inspectThroughRtorrent($php, $run, $cacheFile = null, $instance = '', $sameHost = true)
     {
         $id = 'rtorrent:' . $instance . ':' . $php;
         if ($cacheFile !== null) {
@@ -122,13 +124,13 @@ class CliPHP
             if (self::validEntry($entry) && is_string($entry['path'] ?? null) && is_int($entry['time'] ?? null)
                 && (($entry['key'] === null)
                     ? ((time() - $entry['time']) < self::TTL)
-                    : ($entry['key'] === self::statKey($entry['path'])))) {
+                    : ($sameHost && ($entry['key'] === self::statKey($entry['path']))))) {
                 return(self::result($entry['state'], $entry['path'], $entry['version'], $php, 'rtorrent'));
             }
         }
         $result = self::parseProbe($run(self::PROBE_SCRIPT, $php), $php);
         if (($cacheFile !== null) && ($result['state'] !== self::UNKNOWN)) {
-            self::storeCache($cacheFile, $id, ['key' => self::statKey($result['path']), 'time' => time(),
+            self::storeCache($cacheFile, $id, ['key' => $sameHost ? self::statKey($result['path']) : null, 'time' => time(),
                 'state' => $result['state'], 'path' => $result['path'], 'version' => $result['version']]);
         }
         return($result);
@@ -213,7 +215,7 @@ class CliPHP
             $dir = FileUtil::getSettingsPath();
             $cache = (is_dir($dir) && is_writable($dir)) ? $dir . '/cliphp.json' : null;
             self::$current[$memo] = $viaRtorrent
-                ? self::inspectThroughRtorrent($php, [self::class, 'runInRtorrent'], $cache, (string) $settings->started)
+                ? self::inspectThroughRtorrent($php, [self::class, 'runInRtorrent'], $cache, (string) $settings->started, User::isLocalMode())
                 : self::inspect($php, $cache);
         }
         return(self::$current[$memo]);

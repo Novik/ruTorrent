@@ -232,6 +232,30 @@ class CliPHPTest extends TestCase
         $this->assertEquals(7, $runs, 'no answer is not kept');
     }
 
+    public function testARemoteRtorrentsAnswerIsKeptForTheTTLOnly()
+    {
+        $this->fresh();
+        // The file here at that path is not the one a remote rTorrent found.
+        $php = $this->fake('php');
+        $cache = $this->dir . '/cliphp.json';
+        $runs = 0;
+        $run = function ($script, $name) use (&$runs) {
+            $runs++;
+            return($this->shell($name, $script));
+        };
+        CliPHP::inspectThroughRtorrent($php, $run, $cache, '0', false);
+        file_put_contents($php, file_get_contents($php) . "\n");
+        CliPHP::inspectThroughRtorrent($php, $run, $cache, '0', false);
+        $this->assertEquals(1, $runs, 'a change to the local file says nothing about rTorrent\'s');
+        $data = json_decode(file_get_contents($cache), true);
+        foreach ($data as $id => $entry) {
+            $data[$id]['time'] = $entry['time'] - CliPHP::TTL - 1;
+        }
+        file_put_contents($cache, json_encode($data));
+        CliPHP::inspectThroughRtorrent($php, $run, $cache, '0', false);
+        $this->assertEquals(2, $runs, 'the TTL does');
+    }
+
     // The runner calls no setUp(): each test starts from here. Its files are
     // in the TMPDIR the runner gives this file and removes after it.
     private function fresh()
