@@ -433,6 +433,10 @@ $cfg = load_ru_config();
 // $pathToExternals['php'] names, else the php in PATH. That is a binary of its
 // own, often older than the one running this check, so it is run and asked.
 $cliPHPFile = __DIR__ . '/php/utility/cliphp.php';
+// What this shell finds for the php the helpers name, once it has been asked;
+// the rtorrent section below compares rTorrent's answer with it.
+$cliPHP = null;
+$found = null;
 if (fn_available('exec', $disabled) && !is_readable($cliPHPFile)) {
     check('rec', false, 'program: php', 'php/utility/cliphp.php must be readable to check the PHP plugin helpers run under');
 } elseif (fn_available('exec', $disabled)) {
@@ -693,7 +697,7 @@ if ($transportAvailable && $cfg && Requirements::scgiConfigured($cfg['scgi_host'
         // user, so the PHP they get is the one rTorrent's shell finds -- which
         // need not be the one this shell finds. Ask it, and name both when
         // they differ: that difference is what goes wrong.
-        if (isset($cliPHP) && class_exists('CliPHP', false)) {
+        if ($found !== null) {
             $probe = scgi_call($cfg['scgi_host'], $cfg['scgi_port'], 'execute.capture', ['', 'sh', '-c', CliPHP::PROBE_SCRIPT, 'sh', $cliPHP]);
             $theirs = CliPHP::parseProbe(is_string($probe) ? html_entity_decode($probe, ENT_QUOTES | ENT_XML1, 'UTF-8') : null, $cliPHP);
             if ($theirs['state'] === CliPHP::UNKNOWN) {
@@ -704,7 +708,8 @@ if ($transportAvailable && $cfg && Requirements::scgiConfigured($cfg['scgi_host'
                     $detail .= '; this shell finds ' . cli_php_label($found);
                 }
                 if ($theirs['state'] !== CliPHP::OK) {
-                    $detail .= " -- rTorrent's php runs the plugin helper scripts and " . $needs;
+                    $detail .= " -- rTorrent's php runs the plugin helper scripts and needs PHP " . CliPHP::MIN_VERSION
+                        . " or newer; set \$pathToExternals['php'] in conf/config.php";
                 }
                 check('rtorrent', $theirs['state'] === CliPHP::OK, 'php for rTorrent', $detail);
             }
