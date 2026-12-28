@@ -281,6 +281,7 @@ class Torrent
         } else {
             $this->info['source'] = (string) $source;
             $this->touch();
+            return null;
         }
     }
 
