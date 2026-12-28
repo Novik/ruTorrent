@@ -80,6 +80,7 @@ PHP;
             'The peer reports the request it read',
         );
         $line = strtok(base64_decode($request['request']), "\r\n");
+        $match = [];
         urlBytesAssert(
             is_string($line) && preg_match('|^[A-Z]+ (\S*) HTTP/|', $line, $match) === 1,
             'The peer read a request line: ' . var_export($line, true),

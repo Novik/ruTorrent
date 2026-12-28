@@ -44,6 +44,7 @@ if (isset($_REQUEST['mode'])) {
     }
     if (in_array("dirlist", $modes)) {
         $dh = false;
+        $dir = '';
         if (isset($_REQUEST['basedir'])) {
             $dir = rawurldecode($_REQUEST['basedir']);
             $theSettings->correctDirectory($dir);

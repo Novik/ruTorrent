@@ -133,6 +133,7 @@ class Minifier
      */
     public static function minify($js, $options = [])
     {
+        $jshrink = null;
         try {
             $jshrink = new Minifier();
             $js = $jshrink->lock($js);
@@ -141,7 +142,7 @@ class Minifier
             unset($jshrink);
             return $js;
         } catch (\Exception $e) {
-            if (isset($jshrink)) {
+            if ($jshrink !== null) {
                 // Since the breakdownScript function probably wasn't finished
                 // we clean it out before discarding it.
                 $jshrink->clean();
@@ -343,7 +344,7 @@ class Minifier
             $char = $this->index < $this->len ? $this->input[$this->index] : false;
 
             // If the next character doesn't exist return false.
-            if (isset($char) && $char === false) {
+            if ($char === false) {
                 return false;
             }
 

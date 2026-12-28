@@ -5,6 +5,8 @@
 // argv and response ownership, not TLS or certificate verification.
 require_once(__DIR__ . '/TestTree.php');
 $jarConfigurationChanged = false;
+$oldCurl = null;
+$oldRoot = false;
 $jarRoot = sys_get_temp_dir() . '/response-cookies-' . getmypid();
 try {
     if (!mkdir($jarRoot . '/profile/settings', 0700, true)) {

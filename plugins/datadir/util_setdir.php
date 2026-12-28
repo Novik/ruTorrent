@@ -321,6 +321,7 @@ function rtSetDataDir($hash, $dest_path, $add_path, $move_files, $fast_resume, $
     }
 
     if ($is_ok) {
+        $fname = null;
         // fast resume is requested
         if ($fast_resume) {
             if ($dbg) {

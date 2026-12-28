@@ -31,8 +31,8 @@ if ($is_ok) {
     $at = rAutoTools::load();
     Debug("enabled          : " . $at->enable_watch);
     Debug("autostart        : " . $at->watch_start);
+    $auto_start = $at->watch_start;
     if ($at->enable_watch) {
-        $auto_start = $at->watch_start;
         $path_to_watch = rtAddTailSlash(trim($at->path_to_watch));
         Debug("path_to_watch    : " . $path_to_watch);
         // The scan, the touch and the load follow links, so the directory has

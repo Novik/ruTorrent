@@ -584,6 +584,7 @@ class XMPPHP_XMLStream {
 				}
 			}
 			foreach($this->nshandlers as $handler) {
+				$searchxml = null;
 				if($handler[4] != 1 and array_key_exists(2, $this->xmlobj) and  $this->xmlobj[2]->hasSub($handler[0])) {
 					$searchxml = $this->xmlobj[2]->sub($handler[0]);
 				} elseif(is_array($this->xmlobj) and array_key_exists(2, $this->xmlobj)) {

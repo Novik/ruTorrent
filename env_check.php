@@ -411,12 +411,12 @@ function load_ru_config()
         $tempDirectory = null;
         include $cfg;
         return [
-            'scgi_host' => isset($scgi_host) ? $scgi_host : null,
-            'scgi_port' => isset($scgi_port) ? $scgi_port : null,
-            'mount' => isset($XMLRPCMountPoint) ? $XMLRPCMountPoint : null,
-            'topdir' => isset($topDirectory) ? $topDirectory : null,
-            'log' => isset($log_file) ? $log_file : null,
-            'tmp' => isset($tempDirectory) ? $tempDirectory : null,
+            'scgi_host' => $scgi_host,
+            'scgi_port' => $scgi_port,
+            'mount' => $XMLRPCMountPoint,
+            'topdir' => $topDirectory,
+            'log' => $log_file,
+            'tmp' => $tempDirectory,
             'max' => isset($rpcMaxResponseBytes) ? $rpcMaxResponseBytes : null,
             'connect' => isset($rpcTimeOut) ? $rpcTimeOut : null,
             'transfer' => isset($rpcTransferTimeOut) ? $rpcTransferTimeOut : null,
