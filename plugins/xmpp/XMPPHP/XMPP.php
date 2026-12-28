@@ -228,7 +228,7 @@ class XMPPHP_XMPP extends XMPPHP_XMLStream {
 	/**
 	 * Message handler
 	 *
-	 * @param string $xml
+	 * @param XMPPHP_XMLObj $xml
 	 */
 	public function message_handler($xml) {
 		if(isset($xml->attrs['type'])) {
@@ -246,7 +246,7 @@ class XMPPHP_XMPP extends XMPPHP_XMLStream {
 	/**
 	 * Presence handler
 	 *
-	 * @param string $xml
+	 * @param XMPPHP_XMLObj $xml
 	 */
 	public function presence_handler($xml) {
 		$payload['type'] = (isset($xml->attrs['type'])) ? $xml->attrs['type'] : 'available';
@@ -275,7 +275,7 @@ class XMPPHP_XMPP extends XMPPHP_XMLStream {
 	/**
 	 * Features handler
 	 *
-	 * @param string $xml
+	 * @param XMPPHP_XMLObj $xml
 	 */
 	protected function features_handler($xml) {
 		if($xml->hasSub('starttls') and $this->use_encryption) {
@@ -297,7 +297,7 @@ class XMPPHP_XMPP extends XMPPHP_XMLStream {
 	/**
 	 * SASL success handler
 	 *
-	 * @param string $xml
+	 * @param XMPPHP_XMLObj $xml
 	 */
 	protected function sasl_success_handler($xml) {
 		$this->log->log("Auth success!");
@@ -308,7 +308,7 @@ class XMPPHP_XMPP extends XMPPHP_XMLStream {
 	/**
 	 * SASL feature handler
 	 *
-	 * @param string $xml
+	 * @param XMPPHP_XMLObj $xml
 	 */
 	protected function sasl_failure_handler($xml) {
 		$this->log->log("Auth failed!",  XMPPHP_Log::LEVEL_ERROR);
@@ -320,7 +320,7 @@ class XMPPHP_XMPP extends XMPPHP_XMLStream {
 	/**
 	 * Resource bind handler
 	 *
-	 * @param string $xml
+	 * @param XMPPHP_XMLObj $xml
 	 */
 	protected function resource_bind_handler($xml) {
 		if($xml->attrs['type'] == 'result') {
@@ -347,7 +347,7 @@ class XMPPHP_XMPP extends XMPPHP_XMLStream {
 	* Roster iq handler
 	* Gets all packets matching XPath "iq/{jabber:iq:roster}query'
 	*
-	* @param string $xml
+	* @param XMPPHP_XMLObj $xml
 	*/
 	protected function roster_iq_handler($xml) {
 		$status = "result";
@@ -382,7 +382,7 @@ class XMPPHP_XMPP extends XMPPHP_XMLStream {
 	/**
 	 * Session start handler
 	 *
-	 * @param string $xml
+	 * @param XMPPHP_XMLObj $xml
 	 */
 	protected function session_start_handler($xml) {
 		$this->log->log("Session started");
@@ -393,7 +393,7 @@ class XMPPHP_XMPP extends XMPPHP_XMLStream {
 	/**
 	 * TLS proceed handler
 	 *
-	 * @param string $xml
+	 * @param XMPPHP_XMLObj $xml
 	 */
 	protected function tls_proceed_handler($xml) {
 		$this->log->log("Starting TLS encryption");
@@ -418,7 +418,7 @@ class XMPPHP_XMPP extends XMPPHP_XMLStream {
 	/**
 	* VCard retrieval handler
 	*
-	* @param XML Object $xml
+	* @param XMPPHP_XMLObj $xml
 	*/
 	protected function vcard_get_handler($xml) {
 		$vcard_array = array();

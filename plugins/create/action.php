@@ -111,7 +111,7 @@ class recentTrackers
  * $topDirectory, does not resolve or cannot be checked, or null when there
  * is none. Torrent::scandir() leaves such links out, but mktorrent and the
  * other external creators follow links.
- * @param string path to hash
+ * @param string $path path to hash
  * @return string|null
  */
 function entryOutsideTopDirectory($path)

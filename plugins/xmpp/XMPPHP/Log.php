@@ -68,7 +68,7 @@ class XMPPHP_Log {
 	 * Constructor
 	 *
 	 * @param boolean $printout
-	 * @param string  $runlevel
+	 * @param integer $runlevel
 	 */
 	public function __construct($printout = false, $runlevel = self::LEVEL_INFO) {
 		$this->printout = (bool)$printout;

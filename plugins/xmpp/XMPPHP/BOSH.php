@@ -48,6 +48,13 @@ class XMPPHP_BOSH extends XMPPHP_XMPP {
 		protected $http_buffer = Array();
 		protected $session = false;
 
+		/**
+		 * Connect to a BOSH endpoint
+		 *
+		 * @param string|null $server  BOSH endpoint URL
+		 * @param int|string  $wait    seconds the server may hold a request
+		 * @param boolean     $session resume and keep the session in $_SESSION
+		 */
 		public function connect($server = null, $wait = '1', $session = false) {
 			if($server === null) {
 				throw new XMPPHP_Exception("XMPPHP_BOSH::connect() requires a BOSH endpoint URL.");

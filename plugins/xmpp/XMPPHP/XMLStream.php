@@ -258,7 +258,7 @@ class XMPPHP_XMLStream {
 	 *
 	 * @param string $xpath
 	 * @param string $pointer
-	 * @param
+	 * @param object|null $obj handler object, or null for this stream
 	 */
 	public function addXPathHandler($xpath, $pointer, $obj = null) {
 		if (preg_match_all("/\(?{[^\}]+}\)?(\/?)[^\/]+/", $xpath, $regs)) {
@@ -281,9 +281,9 @@ class XMPPHP_XMLStream {
 	/**
 	 * Add Event Handler
 	 *
-	 * @param integer $id
+	 * @param string  $name
 	 * @param string  $pointer
-	 * @param string  $obj
+	 * @param object|null $obj handler object, or null for this stream
 	 */
 	public function addEventHandler($name, $pointer, $obj) {
 		$this->eventhandlers[] = array($name, $pointer, $obj);
@@ -292,7 +292,6 @@ class XMPPHP_XMLStream {
 	/**
 	 * Set context for socket
 	 *
-	 * @param string $conntype
 	 * @param array $opts
 	 */
 	public function set_context($opts)
