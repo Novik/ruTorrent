@@ -13,6 +13,8 @@ class rURLRewriteRule
     public $rssHash;
     public $hrefAsSrc;
     public $hrefAsDest;
+    // The number the page gives the rule; it numbers new rules from these.
+    public $no;
 
     public function __construct(
         $name,

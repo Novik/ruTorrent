@@ -105,6 +105,9 @@ function extsearchNextSignificant($tokens, $k)
  *
  * Read from the tokens: the answer must not depend on how the literal is laid
  * out, which array syntax it is written in or which quotes it uses.
+ * @param string $file
+ * @param string $property
+ * @return list<string>
  */
 function extsearchDeclaredKeys($file, $property)
 {
@@ -149,7 +152,7 @@ function extsearchDeclaredKeys($file, $property)
             $next = extsearchNextSignificant($tokens, $k + 1);
             if ($next !== null && is_array($tokens[$next])
                 && $tokens[$next][0] === T_DOUBLE_ARROW) {
-                $keys[] = substr($token[1], 1, -1);
+                $keys[] = (string) substr($token[1], 1, -1);
             }
         }
         return $keys;

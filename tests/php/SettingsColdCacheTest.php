@@ -18,6 +18,30 @@ class SettingsColdCacheSilentDaemon
 }
 
 /**
+ * A daemon that answers as RtorrentProbeFixture's does, except that it
+ * reports $version as its own.
+ */
+class SettingsColdCacheVersionDaemon
+{
+    private $version;
+    private $probe;
+
+    public function __construct($version)
+    {
+        $this->version = $version;
+        $this->probe = RtorrentProbeFixture::responder();
+    }
+
+    public function __invoke($body)
+    {
+        if (RtorrentProbeFixture::methodNames($body) === ['system.client_version']) {
+            return [$this->version];
+        }
+        return ($this->probe)($body);
+    }
+}
+
+/**
  * What rTorrentSettings::get() hands back when share/settings/rtorrent.dat is
  * not there to read.
  *
@@ -182,6 +206,25 @@ class SettingsColdCacheTest extends TestCase
         );
     }
 
+    public function testEachPartOfTheVersionCountsForTheNumberItStartsWith()
+    {
+        // A build can add to the version rtorrent reports, as in "0.9.8-dev",
+        // and a part that is no number at all counts for none.
+        foreach (['0.9.8-dev' => '2312', '0.9.x' => '2304'] as $version => $packed) {
+            $out = $this->drive(
+                'echo rTorrentSettings::get()->iVersion;',
+                $this->base . '/suffix-' . $packed,
+                new SettingsColdCacheVersionDaemon($version),
+            );
+
+            $this->assertEquals(
+                $packed,
+                $out,
+                'version ' . $version . ' is read by its numbers: got ' . json_encode($out),
+            );
+        }
+    }
+
     public function testADaemonThatAnswersNothingIsAskedOnceNotOncePerCommand()
     {
         // The probe has to be the singleton's. A probe that learns nothing
@@ -297,19 +340,19 @@ class SettingsColdCacheTest extends TestCase
 
     /**
      * Runs $code in a process of its own, with a fresh profile and a daemon
-     * answering as rtorrent 0.16.20. Returns the process output; what the
-     * daemon was asked is in $this->daemon.
+     * answering as rtorrent 0.16.20, or as $responder when given. Returns the
+     * process output; what the daemon was asked is in $this->daemon.
      */
-    private function drive($code, $profile)
+    private function drive($code, $profile, $responder = null)
     {
         $this->stopDaemon();
         $root = $this->repoRoot();
         @mkdir($profile . '/settings', 0700, true);
         $this->daemon = new FakeRtorrentDaemon(
-            RtorrentProbeFixture::responder(),
+            ($responder === null) ? RtorrentProbeFixture::responder() : $responder,
             $this->base . '/calls.log',
             false,
-            RtorrentProbeFixture::replyClassFiles(),
+            array_merge(RtorrentProbeFixture::replyClassFiles(), [__FILE__]),
         );
 
         $driver = $this->base . '/drive.php';

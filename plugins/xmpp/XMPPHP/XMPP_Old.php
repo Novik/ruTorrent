@@ -52,7 +52,7 @@ require_once "XMPP.php";
 		/**
 		 * Override XMLStream's startXML
 		 *
-		 * @param parser $parser
+		 * @param resource $parser
 		 * @param string $name
 		 * @param array $attr
 		 */
@@ -77,7 +77,7 @@ require_once "XMPP.php";
 		/**
 		 * Retrieve auth fields and send auth attempt
 		 *
-		 * @param XMLObj $xml
+		 * @param XMPPHP_XMLObj $xml
 		 */
 		public function authFieldsHandler($xml) {
 			$id = $this->getId();
@@ -96,7 +96,7 @@ require_once "XMPP.php";
 		/**
 		 * Determine authenticated or failure
 		 *
-		 * @param XMLObj $xml
+		 * @param XMPPHP_XMLObj $xml
 		 */
 		public function oldAuthResultHandler($xml) {
 			if($xml->attrs['type'] != 'result') {

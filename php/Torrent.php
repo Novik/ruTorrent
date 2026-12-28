@@ -66,9 +66,9 @@ class Torrent
      *  - Torrent( array $files_list );
      *  - Torrent( array $files_list, string $announce_url, [int $piece_length] );
      *  - Torrent( array $files_list, array $meta, [int $piece_length] );
-     * @param string|array torrent to read or source folder/file(s)
-     * @param string|array announce url or meta informations (optional)
-     * @param int piece length (optional)
+     * @param string|array $data torrent to read or source folder/file(s)
+     * @param string|array $meta announce url or meta informations (optional)
+     * @param int $piece_length piece length in KiB (optional)
      */
     public function __construct($data, $meta = [], $piece_length = 256, $log_callback = null, $err_callback = null)
     {
@@ -196,7 +196,7 @@ class Torrent
     /**** Make BitTorrent ****/
 
     /** Getter and setter of torrent annouce url
-     * @param null|string annouce url (optional, if omitted it's a getter)
+     * @param null|string $announce annouce url (optional, if omitted it's a getter)
      * @return string|null annouce url or null if not set
      */
     public function announce($announce = null)
@@ -216,7 +216,7 @@ class Torrent
     }
 
     /** Getter and setter of torrent annouce list
-          * @param null|array annouce list (optional, if omitted it's a getter)
+          * @param null|array $announce_list annouce list (optional, if omitted it's a getter)
           * @return array|null annouce list or null if not set
      */
 
@@ -237,7 +237,7 @@ class Torrent
     }
 
     /** Getter and setter of torrent comment
-     * @param null|string comment (optional, if omitted it's a getter)
+     * @param null|string $comment comment (optional, if omitted it's a getter)
      * @return string|null comment or null if not set
      */
     public function comment($comment = null)
@@ -257,7 +257,7 @@ class Torrent
     }
 
     /** Getter and setter of torrent name
-     * @param null|string name (optional, if omitted it's a getter)
+     * @param null|string $name name (optional, if omitted it's a getter)
      * @return string|null name or null if not set
      */
     public function name($name = null)
@@ -271,7 +271,7 @@ class Torrent
     }
 
     /** Getter and setter of the source
-     * @param null|string source (optional, if omitted it's a getter)
+     * @param null|string $source source (optional, if omitted it's a getter)
      * @return string|null source or null if not set
      */
     public function source($source = null)
@@ -281,12 +281,13 @@ class Torrent
         } else {
             $this->info['source'] = (string) $source;
             $this->touch();
+            return null;
         }
     }
 
     /** Getter and setter of private flag
-     * @param null|boolean is private or not (optional, if omitted it's a getter)
-     * @return boolean private flag
+     * @param null|boolean $private is private or not (optional, if omitted it's a getter)
+     * @return boolean|null private flag, or null when it is set
      */
     public function is_private($private = null)
     {
@@ -299,7 +300,7 @@ class Torrent
     }
 
     /** Getter and setter of webseed(s) url list ( GetRight implementation )
-     * @param null|string|array webseed or webseeds mirror list (optional, if omitted it's a getter)
+     * @param null|string|array $urls webseed or webseeds mirror list (optional, if omitted it's a getter)
      * @return string|array|null webseed(s) or null if not set
      */
     public function url_list($urls = null)
@@ -313,7 +314,7 @@ class Torrent
     }
 
     /** Getter and setter of httpseed(s) url list ( Bittornado implementation )
-     * @param null|string|array httpseed or httpseeds mirror list (optional, if omitted it's a getter)
+     * @param null|string|array $urls httpseed or httpseeds mirror list (optional, if omitted it's a getter)
      * @return array|null httpseed(s) or null if not set
      */
     public function httpseeds($urls = null)
@@ -327,8 +328,8 @@ class Torrent
     }
 
     /** Save torrent file to disk
-     * @param null|string name of the file (optional)
-     * @return boolean file has been saved or not
+     * @param null|string $filename name of the file (optional)
+     * @return int|false bytes written, or false if the file was not saved
      */
     public function save($filename = null)
     {
@@ -339,7 +340,7 @@ class Torrent
     }
 
     /** Send torrent file to client
-     * @param null|string name of the file (optional)
+     * @param null|string $filename name of the file (optional)
      * @return void script exit
      */
     public function send($filename = null)
@@ -356,7 +357,7 @@ class Torrent
     }
 
     /** Helper scan directories files and sub directories recursivly
-     * @param string directory path
+     * @param string $dir directory path
      * @return array directory content list
      */
     public function scandir($dir)
@@ -458,7 +459,7 @@ class Torrent
     /**** Encode BitTorrent ****/
 
     /** Encode torrent data
-     * @param mixed data to encode
+     * @param mixed $mixed data to encode
      * @return string torrent encoded data
      */
     protected static function encode($mixed)
@@ -478,7 +479,7 @@ class Torrent
     }
 
     /** Helper to test if an array is a list
-     * @param array array to test
+     * @param array $array array to test
      * @return boolean is the array a list
      */
     protected static function is_list($array)
@@ -509,9 +510,9 @@ class Torrent
     }
 
     /** Build torrent info
-          * @param string|array source folder/file(s) path
-          * @param integer piece length
-     * @return array|boolean torrent info or false if data isn't folder/file(s)
+          * @param string|array|null $data source folder/file(s) path, or torrent data
+          * @param integer $piece_length piece length in bytes
+     * @return boolean whether data was folder/file(s) and the torrent info was built
      */
     protected function build($data, $piece_length)
     {
@@ -555,7 +556,7 @@ class Torrent
     }
 
     /** Helper to pack data hash
-     * @param string data
+     * @param string $data data, emptied once hashed
      * @return string packed data hash
      */
     protected static function pack(& $data)
@@ -564,7 +565,7 @@ class Torrent
     }
 
     /** Encode torrent string
-     * @param string string to encode
+     * @param string $string string to encode
      * @return string encoded string
      */
     private static function encode_string($string)
@@ -573,7 +574,7 @@ class Torrent
     }
 
     /** Encode torrent integer
-     * @param integer integer to encode
+     * @param int|float $integer integer to encode
      * @return string encoded integer
      */
     private static function encode_integer($integer)
@@ -582,7 +583,7 @@ class Torrent
     }
 
     /** Encode torrent dictionary or list
-     * @param array array to encode
+     * @param array $array array to encode
      * @return string encoded dictionary or list
      */
     private static function encode_array($array)
@@ -598,7 +599,7 @@ class Torrent
     }
 
     /** Encode torrent dictionary
-     * @param array dictionary to encode
+     * @param array $array dictionary to encode
      * @return string encoded dictionary
      */
     private static function encode_dictionary($array)
@@ -724,9 +725,9 @@ class Torrent
     }
 
     /** Build torrent info from single file
-     * @param string file path
-     * @param integer piece length
-     * @return array torrent info
+     * @param string $file file path
+     * @param integer $piece_length piece length in bytes
+     * @return array|false torrent info, or false if the file cannot be opened
      */
     private function file($file, $piece_length)
     {
@@ -759,9 +760,9 @@ class Torrent
     /** Compare two file names with $collator, or byte for byte without one.
      * Names that are not UTF-8 cannot be collated; they follow the others,
      * in byte order. Names that collate equal are told apart by their bytes.
-     * @param string first name
-     * @param string second name
-     * @param Collator|null collator
+     * @param string $a first name
+     * @param string $b second name
+     * @param Collator|null $collator collator
      * @return integer negative, zero or positive
      */
     private static function compareNames($a, $b, $collator)
@@ -782,7 +783,7 @@ class Torrent
     /** The collator that orders names as strcoll() did under an LC_COLLATE
      * locale, such as en_US.UTF-8. Null for C, POSIX and C.UTF-8, where
      * strcoll() compared bytes, and wherever the intl extension is missing.
-     * @param string LC_COLLATE locale name
+     * @param string $locale LC_COLLATE locale name
      * @return Collator|null collator
      */
     private static function collator($locale)
@@ -797,7 +798,7 @@ class Torrent
     }
 
     /** Open a collator for a BCP 47 language tag
-     * @param string language tag
+     * @param string $tag language tag
      * @return Collator|null collator, or null when intl is missing or the collator cannot be opened
      */
     private static function openCollator($tag)
@@ -813,9 +814,9 @@ class Torrent
     }
 
     /** Build torrent info from files
-     * @param array file list
-     * @param integer piece length
-     * @return array torrent info
+     * @param array $files file list
+     * @param integer $piece_length piece length in bytes
+     * @return array|false torrent info, or false if no file could be read
      */
     private function files($files, $piece_length)
     {
@@ -872,9 +873,9 @@ class Torrent
     }
 
     /** Build torrent info from folder content
-     * @param string folder path
-     * @param integer piece length
-     * @return array torrent info
+     * @param string $dir folder path
+     * @param integer $piece_length piece length in bytes
+     * @return array|false torrent info, or false if no file could be read
      */
     private function folder($dir, $piece_length)
     {
@@ -887,7 +888,7 @@ class Torrent
     }
 
     /** Whether $real, a resolved path, is inside $topDirectory
-     * @param string|false resolved path
+     * @param string|false $real resolved path
      * @return boolean
      */
     private static function isInsideTopDirectory($real)

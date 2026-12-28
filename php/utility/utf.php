@@ -135,28 +135,11 @@ class UTF
             } elseif ($strhex < 0x0800) {
                 $octet[0] = 0xC0;
                 $octet[1] = 0x80;
-            } elseif ($strhex < 0x10000) {
+            } else {
+                // Every code point in $recode is below 0x10000.
                 $octet[0] = 0xE0;
                 $octet[1] = 0x80;
                 $octet[2] = 0x80;
-            } elseif ($strhex < 0x200000) {
-                $octet[0] = 0xF0;
-                $octet[1] = 0x80;
-                $octet[2] = 0x80;
-                $octet[3] = 0x80;
-            } elseif ($strhex < 0x4000000) {
-                $octet[0] = 0xF8;
-                $octet[1] = 0x80;
-                $octet[2] = 0x80;
-                $octet[3] = 0x80;
-                $octet[4] = 0x80;
-            } else {
-                $octet[0] = 0xFC;
-                $octet[1] = 0x80;
-                $octet[2] = 0x80;
-                $octet[3] = 0x80;
-                $octet[4] = 0x80;
-                $octet[5] = 0x80;
             }
             for ($j = (count($octet) - 1);$j >= 1;$j--) {
                 $octet[$j] = $octet[$j] + ($strhex & $and);
