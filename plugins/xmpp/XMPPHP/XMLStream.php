@@ -130,13 +130,13 @@ class XMPPHP_XMLStream {
 	 */
 	protected $default_ns;
 	/**
-	 * @var string
+	 * @var array
 	 */
-	protected $until = '';
+	protected $until = array();
 	/**
-	 * @var string
+	 * @var array
 	 */
-	protected $until_count = '';
+	protected $until_count = array();
 	/**
 	 * @var array
 	 */
@@ -309,6 +309,9 @@ class XMPPHP_XMLStream {
 	public function connect($timeout = 30, $persistent = false, $sendinit = true) {
 		$this->sent_disconnect = false;
 		$starttime = time();
+		# Before PHP 8 stream_socket_client() takes no null context, and
+		# set_context() is only called when encryption is configured.
+		$context = $this->context ? $this->context : stream_context_create();
 
 		do {
 			$this->disconnected = false;
@@ -322,7 +325,7 @@ class XMPPHP_XMLStream {
 			if($this->use_ssl) $conntype = 'ssl';
 			$this->log->log("Connecting to $conntype://{$this->host}:{$this->port}");
 			try {
-				$this->socket = @stream_socket_client("$conntype://{$this->host}:{$this->port}", $errno, $errstr, $timeout, $conflag, $this->context);
+				$this->socket = @stream_socket_client("$conntype://{$this->host}:{$this->port}", $errno, $errstr, $timeout, $conflag, $context);
 			} catch (Exception $e) {
 				throw new XMPPHP_Exception($e->getMessage());
 			}
@@ -578,7 +581,7 @@ class XMPPHP_XMLStream {
 						if ($searchxml !== null) {
 							if($handler[2] === null) $handler[2] = $this;
 							$this->log->log("Calling {$handler[1]}",  XMPPHP_Log::LEVEL_DEBUG);
-							$handler[2]->$handler[1]($this->xmlobj[2]);
+							$handler[2]->{$handler[1]}($this->xmlobj[2]);
 						}
 					}
 				}
@@ -592,22 +595,24 @@ class XMPPHP_XMLStream {
 				if($searchxml !== null and $searchxml->name == $handler[0] and ($searchxml->ns == $handler[1] or (!$handler[1] and $searchxml->ns == $this->default_ns))) {
 					if($handler[3] === null) $handler[3] = $this;
 					$this->log->log("Calling {$handler[2]}",  XMPPHP_Log::LEVEL_DEBUG);
-					$handler[3]->$handler[2]($this->xmlobj[2]);
+					$handler[3]->{$handler[2]}($this->xmlobj[2]);
 				}
 			}
 			foreach($this->idhandlers as $id => $handler) {
 				if(array_key_exists('id', $this->xmlobj[2]->attrs) and $this->xmlobj[2]->attrs['id'] == $id) {
 					if($handler[1] === null) $handler[1] = $this;
-					$handler[1]->$handler[0]($this->xmlobj[2]);
+					$handler[1]->{$handler[0]}($this->xmlobj[2]);
 					#id handlers are only used once
 					unset($this->idhandlers[$id]);
 					break;
 				}
 			}
 			if(is_array($this->xmlobj)) {
-				$this->xmlobj = array_slice($this->xmlobj, 0, 1);
-				if(isset($this->xmlobj[0]) && $this->xmlobj[0] instanceof XMPPHP_XMLObj) {
-					$this->xmlobj[0]->subs = null;
+				# Keep the stream element under its depth, 1, where the next
+				# stanza's startXML() attaches to it.
+				$this->xmlobj = array_slice($this->xmlobj, 0, 1, true);
+				if(isset($this->xmlobj[1]) && $this->xmlobj[1] instanceof XMPPHP_XMLObj) {
+					$this->xmlobj[1]->subs = null;
 				}
 			}
 			unset($this->xmlobj[2]);
@@ -654,7 +659,7 @@ class XMPPHP_XMLStream {
 				if($handler[2] === null) {
 					$handler[2] = $this;
 				}
-				$handler[2]->$handler[1]($payload);
+				$handler[2]->{$handler[1]}($payload);
 			}
 		}
 		foreach($this->until as $key => $until) {

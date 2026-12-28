@@ -176,7 +176,7 @@ class XMPPHP_XMPP extends XMPPHP_XMLStream {
 
 		$to	  = htmlspecialchars($to);
 		$body	= htmlspecialchars($body);
-		$subject = htmlspecialchars($subject);
+		$subject = htmlspecialchars((string) $subject);
 
 		$out = "<message from=\"{$this->fulljid}\" to=\"$to\" type='$type'>";
 		if($subject) $out .= "<subject>$subject</subject>";
@@ -196,8 +196,8 @@ class XMPPHP_XMPP extends XMPPHP_XMLStream {
 	 */
 	public function presence($status = null, $show = 'available', $to = null, $type='available', $priority=0) {
 		if($type == 'available') $type = '';
-		$to	 = htmlspecialchars($to);
-		$status = htmlspecialchars($status);
+		$to	 = htmlspecialchars((string) $to);
+		$status = htmlspecialchars((string) $status);
 		if($show == 'unavailable') $type = 'unavailable';
 
 		$out = "<presence";
