@@ -3,3 +3,4 @@ plugin.author: Novik
 plugin.version: 5.1
 rtorrent.remote: error
 plugin.help: https://github.com/Novik/ruTorrent/wiki/PluginErasedata
+rtorrent.external.error: php

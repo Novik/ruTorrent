@@ -255,6 +255,8 @@ var theUILang =
  rTorrentExternalNotFoundWarning: "কিছু কার্যকারিতা অপ্রাপ্য হবে। rTorrent ব্যবহারকারী বহিরাগত প্রোগ্রাম অ্যাক্সেস করতে পারবেন না",
  webExternalNotFoundError	: "প্লাগইন কাজ করবে না। ওয়েবসার্ভার ব্যবহারকারী বহিরাগত প্রোগ্রাম অ্যাক্সেস করতে পারবেন না",
  webExternalNotFoundWarning	: "কিছু কার্যকারিতা অপ্রাপ্য হবে। ওয়েবসার্ভার ব্যবহারকারী বহিরাগত প্রোগ্রাম অ্যাক্সেস করতে পারবেন না",
+ cliPHPUnusableError		: "The plugin will not work. Its helper scripts need a command-line PHP 7.4 or newer. Set $pathToExternals['php'] in conf/config.php",
+ cliPHPUnusableWarning	: "Some functionality will be unavailable. Its helper scripts need a command-line PHP 7.4 or newer. Set $pathToExternals['php'] in conf/config.php",
  rTorrentBadScriptPath		: "প্লাগইন কাজ করবে না। rTorrent ব্যবহারকারীর অবশ্যই ফাইলটি রিড/এক্সেকিউট করার অ্যাক্সেস থাকতে হবে",
  rTorrentBadPHPScriptPath	: "প্লাগইন কাজ করবে না। rTorrent ব্যবহারকারীর অবশ্যই ফাইলটি রিড করার অ্যাক্সেস থাকতে হবে",
  dependenceError		: "প্লাগইন কাজ করবে না. এটির প্লাগইন(গুলি) প্রয়োজন।",

@@ -366,8 +366,8 @@ foreach ([
 
 // ---- Recommended external programs ---------------------------------------
 if (fn_available('exec', $disabled)) {
+    // php is checked below, once the config says which one is used.
     foreach ([
-        'php' => 'runs plugin helper scripts scheduled by rtorrent (_task, autotools, ...)',
         'curl' => 'used by some plugins',
         'gzip' => 'response compression',
     ] as $prog => $why) {
@@ -409,6 +409,7 @@ function load_ru_config()
         $topDirectory = null;
         $log_file = null;
         $tempDirectory = null;
+        $pathToExternals = null;
         include $cfg;
         return [
             'scgi_host' => $scgi_host,
@@ -420,11 +421,63 @@ function load_ru_config()
             'max' => isset($rpcMaxResponseBytes) ? $rpcMaxResponseBytes : null,
             'connect' => isset($rpcTimeOut) ? $rpcTimeOut : null,
             'transfer' => isset($rpcTransferTimeOut) ? $rpcTransferTimeOut : null,
+            'externals' => is_array($pathToExternals) ? $pathToExternals : [],
         ];
     };
     return @$load();
 }
 $cfg = load_ru_config();
+
+// ---- The command-line PHP plugin helpers run under -----------------------
+// Plugins start their helper scripts with Utility::getPHP(): the PHP that
+// $pathToExternals['php'] names, else the php in PATH. That is a binary of its
+// own, often older than the one running this check, so it is run and asked.
+$cliPHPFile = __DIR__ . '/php/utility/cliphp.php';
+// What this shell finds for the php the helpers name, once it has been asked;
+// the rtorrent section below compares rTorrent's answer with it.
+$cliPHP = null;
+$found = null;
+if (fn_available('exec', $disabled) && !is_readable($cliPHPFile)) {
+    check('rec', false, 'program: php', 'php/utility/cliphp.php must be readable to check the PHP plugin helpers run under');
+} elseif (fn_available('exec', $disabled)) {
+    require_once($cliPHPFile);
+    $cliPHP = (!empty($cfg['externals']['php'])) ? (string) $cfg['externals']['php'] : 'php';
+    $why = 'runs plugin helper scripts (create, _task, autotools, ...)';
+    $needs = 'needs PHP ' . CliPHP::MIN_VERSION . " or newer; set \$pathToExternals['php'] in conf/config.php";
+    $found = CliPHP::inspect($cliPHP);
+    switch ($found['state']) {
+        case CliPHP::OK:
+            check('rec', true, 'program: php', $found['path'] . ' is PHP ' . $found['version']);
+            break;
+        case CliPHP::OLD:
+            check('rec', false, 'program: php', $found['path'] . ' is PHP ' . $found['version'] . ' -- ' . $why . ' and ' . $needs);
+            break;
+        case CliPHP::BROKEN:
+            check('rec', false, 'program: php', $found['path'] . ' did not run or did not report its version -- ' . $why . ' and ' . $needs);
+            break;
+        case CliPHP::MISSING:
+            check('rec', false, 'program: php', $found['path'] . ' is not an executable file -- ' . $why);
+            break;
+        default:
+            check('rec', false, 'program: php', 'not found in PATH -- ' . $why);
+    }
+}
+
+// A CliPHP result in a few words: where the php is and what it said.
+function cli_php_label($found)
+{
+    switch ($found['state']) {
+        case CliPHP::OK:
+        case CliPHP::OLD:
+            return($found['path'] . ' (PHP ' . $found['version'] . ')');
+        case CliPHP::BROKEN:
+            return($found['path'] . ' (did not run)');
+        case CliPHP::MISSING:
+            return(($found['path'] === '') ? 'no ' . $found['name'] . ' in PATH'
+                : $found['path'] . (($found['via'] === 'rtorrent') ? ' (not an executable file for it)' : ' (not an executable file)'));
+    }
+    return('no ' . $found['name'] . ' in PATH');
+}
 
 // ---- Config validators + writable paths ----------------------------------
 if ($cfg === null) {
@@ -638,6 +691,28 @@ if ($transportAvailable && $cfg && Requirements::scgiConfigured($cfg['scgi_host'
                 : 'none since rtorrent last started -- torrents added outside the web UI get no '
                   . 'ratio group, added time or history entry. Open ruTorrent once, or run '
                   . '"php php/initplugins.php <user>" when rtorrent starts');
+        }
+
+        // rTorrent starts the plugin helpers, with its own PATH and as its own
+        // user, so the PHP they get is the one rTorrent's shell finds -- which
+        // need not be the one this shell finds. Ask it, and name both when
+        // they differ: that difference is what goes wrong.
+        if ($found !== null) {
+            $probe = scgi_call($cfg['scgi_host'], $cfg['scgi_port'], 'execute.capture', ['', 'sh', '-c', CliPHP::PROBE_SCRIPT, 'sh', $cliPHP]);
+            $theirs = CliPHP::parseProbe(is_string($probe) ? html_entity_decode($probe, ENT_QUOTES | ENT_XML1, 'UTF-8') : null, $cliPHP);
+            if ($theirs['state'] === CliPHP::UNKNOWN) {
+                check('rtorrent', null, 'php for rTorrent', 'rtorrent did not say which php it runs');
+            } else {
+                $detail = 'rTorrent finds ' . cli_php_label($theirs);
+                if (($theirs['path'] !== $found['path']) || ($theirs['version'] !== $found['version'])) {
+                    $detail .= '; this shell finds ' . cli_php_label($found);
+                }
+                if ($theirs['state'] !== CliPHP::OK) {
+                    $detail .= " -- rTorrent's php runs the plugin helper scripts and needs PHP " . CliPHP::MIN_VERSION
+                        . " or newer; set \$pathToExternals['php'] in conf/config.php";
+                }
+                check('rtorrent', $theirs['state'] === CliPHP::OK, 'php for rTorrent', $detail);
+            }
         }
     }
 } else {

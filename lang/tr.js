@@ -255,6 +255,8 @@ var theUILang =
  rTorrentExternalNotFoundWarning: "Bazı işlevler kullanılamayacak. rTorrent kullanıcısı harici programa erişemiyor",
  webExternalNotFoundError : "Eklenti çalışmayacak. Web sunucusu kullanıcısı harici programa erişemiyor",
  webExternalNotFoundWarning : "Bazı işlevler kullanılamayacak. Web sunucusu kullanıcısı harici programa erişemiyor",
+ cliPHPUnusableError		: "The plugin will not work. Its helper scripts need a command-line PHP 7.4 or newer. Set $pathToExternals['php'] in conf/config.php",
+ cliPHPUnusableWarning	: "Some functionality will be unavailable. Its helper scripts need a command-line PHP 7.4 or newer. Set $pathToExternals['php'] in conf/config.php",
  rTorrentBadScriptPath : "Eklenti çalışmayacak. rTorrent kullanıcısı dosyaya okuma/çalıştırma erişimine sahip olmalıdır",
  rTorrentBadPHPScriptPath : "Eklenti çalışmayacak. rTorrent kullanıcısının dosyaya okuma erişimi olmalıdır",
  dependenceError : "Eklenti çalışmayacak. Başka eklenti(ler) gerekli",

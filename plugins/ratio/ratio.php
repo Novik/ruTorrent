@@ -113,7 +113,9 @@ class rRatio
     public function setHandlers()
     {
         global $checkTimesInterval;
-        $req = new rXMLRPCRequest($this->hasTimes()
+        // The time limits are applied by a helper run under the command-line
+        // PHP, so they are not scheduled when that PHP cannot run it.
+        $req = new rXMLRPCRequest(($this->hasTimes() && (CliPHP::problem() === null))
             ? rTorrentSettings::get()->getAlignedScheduleCommand(
                 "ratio",
                 $checkTimesInterval * 60,

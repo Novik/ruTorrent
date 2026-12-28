@@ -253,6 +253,8 @@ var theUILang =
  rTorrentExternalNotFoundWarning: "部分功能將無法使用。rTorrent 使用者無法存取外部程式",
  webExternalNotFoundError	: "此插件將無法運作。網頁伺服器使用者無法存取外部程式",
  webExternalNotFoundWarning	: "部分功能將無法使用。網頁伺服器使用者無法存取外部程式",
+ cliPHPUnusableError		: "The plugin will not work. Its helper scripts need a command-line PHP 7.4 or newer. Set $pathToExternals['php'] in conf/config.php",
+ cliPHPUnusableWarning	: "Some functionality will be unavailable. Its helper scripts need a command-line PHP 7.4 or newer. Set $pathToExternals['php'] in conf/config.php",
  rTorrentBadScriptPath		: "此插件將無法運作。rTorrent 使用者必須能讀取/執行此檔案",
  rTorrentBadPHPScriptPath	: "此插件將無法運作。rTorrent 使用者必須能讀取此檔案",
  dependenceError		: "此插件將無法運作。它需要以下插件：",
